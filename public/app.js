@@ -270,8 +270,8 @@ const A = {
   info() { // chủ phòng sửa thông tin phòng
     const i = roomInfo(), n = S.ps.length;
     modal('Thông tin phòng', `<form class="form" id="inf"><p class="err" id="ie" role="alert" hidden></p>
-      <label>Tên phòng<input name="name" maxlength="24" value="${E(i.name)}" placeholder="Phòng của ${E(S.ps.find(p => p.host)?.name ?? '')}" autocomplete="off" enterkeyhint="done"></label>
-      <label>Lời nhắn cho cả phòng<textarea name="note" maxlength="140" rows="3" placeholder="Ví dụ: 9 giờ tối bắt đầu, nhớ bật loa">${E(i.note)}</textarea></label>
+      <label>Tên phòng<input name="name" lang="vi" spellcheck="false" value="${E(i.name)}" placeholder="Phòng của ${E(S.ps.find(p => p.host)?.name ?? '')}" autocomplete="off" enterkeyhint="done"></label>
+      <label>Lời nhắn cho cả phòng<textarea name="note" lang="vi" rows="3" placeholder="Ví dụ: 9 giờ tối bắt đầu, nhớ bật loa">${E(i.note)}</textarea></label>
       <label>Số người tối đa<select name="max">${Array.from({ length: 16 }, (_, k) => k + 5).map(m => `<option${m === i.max ? ' selected' : ''}${m < n ? ' disabled' : ''}>${m}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" name="lock"${i.lock ? ' checked' : ''}><span>Khoá phòng: không nhận thêm người mới. Người đã ở trong phòng vẫn vào lại được.</span></label>
       <div class="ft"><button class="b go">Lưu</button><button class="b" type="button" data-a="shut">Huỷ</button></div></form>`, true);
@@ -301,8 +301,13 @@ const A = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); ctx(); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b); });
 $('#join').addEventListener('submit', e => { e.preventDefault(); ctx(); const code = $('#code').value.replace(/\D/g, ''); if (code.length !== 5) { $('#je').textContent = 'Mã phòng gồm 5 chữ số.'; $('#je').hidden = false; $('#code').focus(); return; } go('join', { code }); });
 document.addEventListener('submit', async e => { // biểu mẫu thông tin phòng nằm trong hộp thoại, được vẽ lại mỗi lần mở
-  if (e.target.id !== 'inf') return; e.preventDefault(); const d = new FormData(e.target);
-  try { await post('info', { name: d.get('name'), note: d.get('note'), max: +d.get('max'), lock: d.has('lock') }); $('#dlg').close(); } catch (err) { $('#ie').textContent = err.message; $('#ie').hidden = false; }
+  if (e.target.id !== 'inf') return; e.preventDefault(); const d = new FormData(e.target), f = e.target.elements;
+  // Không dùng maxlength (chặn phím dấu của bộ gõ tiếng Việt khi chạm giới hạn): đếm ký tự ở đây và báo rõ thay vì lặng lẽ cắt bớt
+  const tidy = k => d.get(k).normalize('NFC').replace(/\s+/g, ' ').trim(), name = tidy('name'), note = tidy('note');
+  try {
+    for (const [v, max, el, what] of [[name, 24, f.name, 'Tên phòng'], [note, 140, f.note, 'Lời nhắn']]) if ([...v].length > max) { el.focus(); throw new Error(`${what} dài tối đa ${max} ký tự, đang có ${[...v].length}.`); }
+    await post('info', { name, note, max: +d.get('max'), lock: d.has('lock') }); $('#dlg').close();
+  } catch (err) { $('#ie').textContent = err.message; $('#ie').hidden = false; $('#ie').scrollIntoView({ block: 'nearest' }); }
 });
 $('#cf').addEventListener('submit', e => { e.preventDefault(); const t = $('#ci').value.trim(); if (!t) return; $('#ci').value = ''; send('chat', { text: t, ch: chSel }); });
 window.addEventListener('hashchange', () => { const c = (location.hash.match(/^#(\d{5})$/) || [])[1]; if (c && !me) $('#code').value = c; });
