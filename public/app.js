@@ -41,7 +41,8 @@ const sortRoles = (ks, mode, on) => { const c = { team: (a, b) => teamOf(a) - te
 const grouped = (xs, mode, team, f) => xs.map((x, i) => (mode === 'team' && (!i || team(xs[i - 1]) !== team(x)) ? `<h3 class="grp">${TEAMS[team(x)]}</h3>` : '') + f(x)).join('');
 
 /* ---------- Mạng ---------- */
-let S = null, gotAt = 0, loop = 0, ctl = null;
+let S = null, gotAt = 0, loop = 0, ctl = null, warn = '', broke = false;
+const VER = 2; // phải bằng VER trong game.js; trang và máy chủ khác bản thì báo ngay thay vì vẽ sai
 const post = async (a, q = {}) => {
   let r, o;
   try { r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ a, code: me?.code, token: me?.token, ...q }) }); o = await r.json(); } catch { throw new Error('Không gọi được máy chủ. Kiểm tra mạng rồi thử lại.'); }
@@ -59,8 +60,14 @@ const listen = async () => {
       if (my !== loop) return;
       if (o.gone) return leave(o.err || 'Bạn không còn ở trong phòng này.');
       if (o.err) throw 0;
-      if (bad > 1) toast(''); bad = 0; v = o.v; gotAt = Date.now(); apply(o);
-    } catch { if (my !== loop) return; if (++bad > 1) toast('Mất kết nối, đang nối lại…', true); await new Promise(r => setTimeout(r, Math.min(500 * bad, 4000))); }
+      if (bad > 1) toast(''); bad = 0; v = o.v; gotAt = Date.now();
+      if (o.ver !== VER) { // máy chủ bản mới hơn trang: tự tải lại một lần; máy chủ bản cũ hơn: nhắc khởi động lại máy chủ
+        if (o.ver > VER && mem(sessionStorage, 'masoi.rl') !== o.ver) { mem(sessionStorage, 'masoi.rl', o.ver); return location.reload(); }
+        warn = o.ver > VER ? 'Trang này là bản cũ. Tải lại trang để dùng bản mới.' : 'Máy chủ đang chạy bản cũ hơn trang này. Tắt cửa sổ máy chủ rồi mở lại (chay.bat) để dùng bản mới.';
+      } else warn = '';
+      try { apply(o); if (broke) { broke = false; toast(''); } } catch (e) { broke = true; console.error(e); warn ||= 'Trang gặp lỗi khi vẽ màn hình. Tải lại trang giúp mình nhé.'; } // lỗi vẽ không phải lỗi mạng, không được báo nhầm là mất kết nối
+      if (warn && $('#net').hidden) toast(warn, true);
+    } catch { if (my !== loop) return; if (++bad > 1) toast(bad > 8 ? 'Không nối được máy chủ. Nếu máy chủ đã tắt, hãy mở lại rồi tải lại trang.' : 'Mất kết nối, đang nối lại…', true); await new Promise(r => setTimeout(r, Math.min(500 * bad, 4000))); }
   }
 };
 /* Điện thoại vừa mở khoá: bỏ yêu cầu cũ đã chết, hỏi lại ngay. */
@@ -81,6 +88,7 @@ try { speechSynthesis.addEventListener?.('voiceschanged', pickV); } catch { /* n
 const speak = t => { if (!set.voice || !viV || !t) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = viV; u.lang = viV.lang; speak.u = u; speechSynthesis.speak(u); } catch { /* bỏ qua */ } };
 
 /* ---------- Mảnh giao diện ---------- */
+const roomInfo = () => ({ name: '', note: '', max: 20, lock: false, ...S.info }); // máy chủ bản cũ không gửi info
 const P = id => S.ps.find(p => p.id === id), nm = id => E(P(id)?.name ?? '?'), living = () => S.ps.filter(p => p.alive);
 const btn = (a, t, c = 'go', x = '') => `<button class="b ${c}" data-a="${a}" ${x}>${t}</button>`, ft = (...b) => { b = b.filter(Boolean); return b.length ? `<div class="ft">${b.join('')}</div>` : ''; };
 const roof = i => `--roof:${ROOF[i % ROOF.length]}`;
@@ -92,22 +100,24 @@ const mates = () => { const m = isWolf(S.me) ? S.ps.filter(p => p.id !== S.me.id
 /* Lựa chọn đang chọn dở trên máy này, xoá khi sang pha mới. */
 let sel = [], healSel = false, flip = false, key = '';
 
-const OPT = [['talk', 'Phút thảo luận', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [7, '7']]], ['vote', 'Bỏ phiếu', [['open', 'Công khai'], ['secret', 'Kín']]], ['reveal', 'Khi có người chết', [[true, 'Lật vai'], [false, 'Giữ kín vai']]], ['calm', 'Đêm đầu tiên', [[false, 'Sói cắn ngay'], [true, 'Sói chưa cắn']]]];
+const OPT = [['talk', 'Phút thảo luận', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [7, '7']]], ['vote', 'Bỏ phiếu', [['open', 'Công khai'], ['secret', 'Kín']]], ['reveal', 'Khi có người chết', [[true, 'Lật vai'], [false, 'Giữ kín vai']]], ['calm', 'Đêm đầu tiên', [[false, 'Sói cắn ngay'], [true, 'Sói chưa cắn']]], ['whisper', 'Chat kín của bầy Sói và cặp đôi', [['night', 'Chỉ ban đêm'], ['always', 'Cả ngày lẫn đêm']]]];
 let base = location.origin;
 const link = () => `${base}/#${S.code}`;
 
 const VIEW = {
   lobby() {
-    const h = S.me.host, r = S.roles, n = S.ps.length, w = PACK.reduce((a, k) => a + r[k], 0), sp = Object.values(r).reduce((a, b) => a + b, 0), v = n - sp, good = Math.max(0, n - w - r.fool);
+    const h = S.me.host, r = S.roles, n = S.ps.length, w = PACK.reduce((a, k) => a + (r[k] || 0), 0), sp = Object.values(r).reduce((a, b) => a + b, 0), v = n - sp, good = Math.max(0, n - w - r.fool);
     const bad = n < 5 ? `Cần thêm ${5 - n} người` : v < 0 ? `Thừa ${-v} vai, bớt vai hoặc thêm người` : w * 2 >= n ? 'Nhiều Sói quá, bớt Sói đi' : '';
     const card = (k, tag, attr, foot) => `<${tag} class="r${r[k] || k === 'vil' ? '' : ' off'}" ${attr}>${mask(k)}<b>${R[k].n}</b><small>${R[k].d}</small>${foot ? (tag === 'button' ? `<i>${foot}</i>` : foot) : ''}</${tag}>`;
     const one = k => k === 'wolf' ? card('wolf', 'div', '', h ? `<div class="st"><button data-a="wolf" data-v="-1" aria-label="Bớt Sói">−</button><output>${r.wolf}</output><button data-a="wolf" data-v="1" aria-label="Thêm Sói">+</button></div>` : `<i>${r.wolf} người</i>`)
       : k === 'vil' ? card('vil', 'div', '', `<i>${v > 0 ? v + ' người, tự lấp chỗ còn lại' : 'Không còn chỗ'}</i>`)
       : h ? card(k, 'button', `data-a="role" data-v="${k}" aria-pressed="${!!r[k]}"`, r[k] ? 'Có trong ván' : 'Thêm vào ván') : card(k, 'div', '', '<i>1 người</i>');
+    const I = roomInfo(), boss = S.ps.find(p => p.host);
+    const info = `<div class="info"><div><h2>${E(I.name || 'Phòng của ' + (boss?.name ?? 'cả làng'))}</h2>${I.note ? `<p>${E(I.note)}</p>` : ''}<p class="note">Tối đa ${I.max} người · ${I.lock ? 'Đang khoá, không nhận người mới' : 'Đang nhận người mới'}</p></div>${h ? btn('info', 'Sửa thông tin phòng', 'sm') : ''}</div>`;
     // Người không phải chủ phòng chỉ thấy những vai có trong ván, nên kiểu xếp "Đang dùng" không có nghĩa với họ
     const hide = h ? [] : ['on'], mode = how('sortRole', hide), keys = sortRoles(['wolf', ...SPECIAL, 'vil'].filter(k => h || k === 'vil' || r[k]), mode, k => k === 'vil' ? v > 0 : r[k] > 0);
-    return `<div class="code"><div><p>Mã phòng</p><strong>${S.code}</strong><p class="note">Bạn bè mở <b>${E(base.replace(/^https?:\/\//, ''))}</b> rồi nhập mã, hoặc quét hình bên cạnh.</p><div class="acts">${btn('copy', 'Sao chép link mời', 'sm')}${navigator.share ? btn('share', 'Chia sẻ', 'sm') : ''}</div></div><div id="qr" role="img" aria-label="Mã QR vào phòng">${qr()}</div></div>
-    <div class="hd"><h2>${n} người trong làng</h2>${h ? btn('bot', 'Thêm người máy', 'sm', n >= 20 ? 'disabled' : '') : ''}</div>
+    return `${info}<div class="code"><div><p>Mã phòng</p><strong>${S.code}</strong><p class="note">Bạn bè mở <b>${E(base.replace(/^https?:\/\//, ''))}</b> rồi nhập mã, hoặc quét hình bên cạnh.</p><div class="acts">${btn('copy', 'Sao chép link mời', 'sm')}${navigator.share ? btn('share', 'Chia sẻ', 'sm') : ''}</div></div><div id="qr" role="img" aria-label="Mã QR vào phòng">${qr()}</div></div>
+    <div class="hd"><h2>${n}/${I.max} người trong làng</h2>${h ? btn('bot', 'Thêm người máy', 'sm', n >= I.max ? 'disabled' : '') : ''}</div>
     ${village(S.ps, { sub: p => [p.host ? 'chủ phòng' : p.bot ? 'người máy' : p.on ? (p.id === S.me.id ? 'bạn' : '') : 'mất mạng', p.games ? `thắng ${p.wins}/${p.games}` : ''].filter(Boolean).join(', '), x: p => h && p.id !== S.me.id ? `<button class="x" data-a="who" data-v="${p.id}" aria-label="Tuỳ chọn cho ${E(p.name)}">⋯</button>` : '' })}
     <div class="hd"><h2>Vai trong ván</h2>${h && !S.auto ? btn('auto', 'Xếp theo số người', 'sm') : ''}</div>
     ${n >= 5 && v >= 0 ? `<div class="team"><div style="flex:${w};background:var(--red);color:#fff8e6">${w} Sói</div><div style="flex:${good};background:#f8ecce;color:#17130d">${good} phe làng</div>${r.fool ? '<div style="flex:1;background:#f0913f;color:#17130d">1 Hề</div>' : ''}</div>` : ''}
@@ -191,7 +201,7 @@ const draw = () => {
   document.body.className = dark ? 'night' : 'day'; $('meta[name=theme-color]').content = dark ? '#0e3a40' : '#f5b92e';
   $('#pt').textContent = { lobby: 'Phòng chờ', deal: 'Chia vai', end: 'Hết ván' }[S.ph] || (S.night ? 'Đêm ' : 'Ngày ') + S.day;
   $('#cap').textContent = S.ph === 'lobby' ? 'Gửi mã cho bạn bè, đủ 5 người là chơi được.' : S.say;
-  $('#mb').hidden = !S.me.role;
+  $('#mb').hidden = !S.me.role; document.title = (S.info?.name ? S.info.name + ' · ' : '') + 'Ma Sói';
   const h = VIEW[S.ph]();
   if (h !== html) { // chỉ vẽ lại khi có gì đổi, và giữ nguyên nút đang được chọn
     const f = document.activeElement, id = f?.dataset?.a && $('#box').contains(f) ? `[data-a="${f.dataset.a}"]` + (f.dataset.v ? `[data-v='${f.dataset.v}']` : '') : ''; html = h; $('#box').innerHTML = h; if (id) $('#box').querySelector(id)?.focus({ preventScroll: true });
@@ -201,13 +211,19 @@ const draw = () => {
 const clock = () => { const c = $('#clk'); if (!S || S.left == null) { c.textContent = ''; return; } const s = Math.max(0, Math.ceil((S.left - (Date.now() - gotAt)) / 1000)), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (c.textContent !== t) { c.textContent = t; c.className = s <= 10 ? 'low' : ''; if (s && s <= 5) tone(1000, 980, 0, .07, .1, 'square'); } };
 setInterval(clock, 250);
 
-let seenMsg = 0, chatN = -1;
+/* Kênh chat: [tên kênh, gợi ý trong ô nhập, nhãn trên tin nhắn]. Kênh kín chỉ thành viên của nhóm đọc được (xem hears() trong game.js). */
+const CH = { day: ['Cả làng', 'Nhắn cả làng', ''], wolf: ['Hang Sói', 'Chỉ bầy Sói đọc được', 'Sói'], love: ['Cặp đôi', 'Chỉ người yêu của bạn đọc được', 'Đôi'], dead: ['Bên kia sông', 'Chỉ người đã chết đọc được', ''] };
+let seenMsg = 0, chatN = -1, chSel = null, wasNight = null;
 const chat = () => {
-  const ch = S.me.ch, last = S.chat.at(-1)?.i || 0, open = $('#chat').classList.contains('open') || innerWidth >= 1000;
-  $('#ct').textContent = ch === 'wolf' ? 'Hang Sói' : ch === 'dead' ? 'Bên kia sông' : 'Trò chuyện';
-  const i = $('#ci'); i.disabled = !ch; i.placeholder = !ch ? 'Đêm rồi, không ai nói được' : ch === 'wolf' ? 'Chỉ bầy Sói đọc được' : ch === 'dead' ? 'Chỉ người đã chết đọc được' : 'Nhắn cả làng';
+  const chs = S.me.chs || (S.me.ch ? [S.me.ch] : []), last = S.chat.at(-1)?.i || 0, open = $('#chat').classList.contains('open') || innerWidth >= 1000;
+  if (wasNight !== S.night) { wasNight = S.night; chSel = null; } // sang ngày hay sang đêm thì về kênh mặc định, để không nhắn nhầm kênh
+  const ch = chSel = chs.includes(chSel) ? chSel : chs[0] ?? null;
+  $('#ct').textContent = ch && ch !== 'day' ? CH[ch][0] : 'Trò chuyện';
+  const i = $('#ci'); i.disabled = !ch; i.placeholder = ch ? CH[ch][1] : 'Đêm rồi, không ai nói được';
+  const tabs = chs.length > 1 ? '<span>Gửi tới</span>' + chs.map(c => `<button type="button" data-a="chan" data-v="${c}" aria-pressed="${c === ch}">${CH[c][0]}</button>`).join('') : '', cs = $('#cs');
+  if (cs.dataset.h !== tabs) { cs.dataset.h = tabs; cs.innerHTML = tabs; cs.hidden = !tabs; }
   if (last !== chatN || !S.chat.length) {
-    const m = $('#msgs'), stick = m.scrollHeight - m.scrollTop - m.clientHeight < 60; chatN = last; m.replaceChildren(...(S.chat.length ? S.chat.map(x => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = x.name; p.className = x.ch; p.append(b, x.text); return p; }) : [Object.assign(document.createElement('p'), { className: 'none', textContent: 'Chưa có tin nhắn nào.' })]));
+    const m = $('#msgs'), stick = m.scrollHeight - m.scrollTop - m.clientHeight < 60; chatN = last; m.replaceChildren(...(S.chat.length ? S.chat.map(x => { const p = document.createElement('p'), b = document.createElement('b'), t = CH[x.ch]?.[2]; b.textContent = x.name; p.className = x.ch; if (t) p.append(Object.assign(document.createElement('i'), { textContent: t })); p.append(b, x.text); return p; }) : [Object.assign(document.createElement('p'), { className: 'none', textContent: 'Chưa có tin nhắn nào.' })]));
     if (stick) m.scrollTop = 1e6;
   }
   if (open) seenMsg = last; const u = S.chat.filter(x => x.i > seenMsg && x.id !== S.me.id).length; $('#cb').innerHTML = 'Chat' + (u ? `<i>${u}</i>` : '');
@@ -229,9 +245,10 @@ const home = (msg, code) => {
   $('#je').textContent = msg || ''; $('#je').hidden = !msg; $('#back').hidden = !last; if (last) $('#back').textContent = `Vào lại phòng ${last.code} (${last.name})`; $('#name').value ||= mem(localStorage, 'masoi.name') || '';
   const c = code || (location.hash.match(/^#(\d{5})$/) || [])[1]; if (c) $('#code').value = c; ($('#name').value ? $('#code') : $('#name')).focus({ preventScroll: true });
 };
-const go = async (a, q) => { try { const name = $('#name').value.trim(); if (!name) { $('#name').focus(); throw new Error('Bạn chưa nhập tên.'); } enter(await post(a, { ...q, name }), name); } catch (e) { $('#je').textContent = e.message; $('#je').hidden = false; } };
+const go = async (a, q) => { try { const name = $('#name').value.normalize('NFC').replace(/\s+/g, ' ').trim(), len = [...name].length; if (!name) { $('#name').focus(); throw new Error('Bạn chưa nhập tên.'); } if (len > 20) { $('#name').focus(); throw new Error(`Tên dài tối đa 20 ký tự, tên này đang có ${len}.`); } enter(await post(a, { ...q, name }), name); } catch (e) { $('#je').textContent = e.message; $('#je').hidden = false; } };
 
-const modal = (t, h) => { $('#dt').textContent = t; $('#dl').innerHTML = h; const d = $('#dlg'); if (!d.open) d.showModal(); d.scrollTop = 0; };
+/** own: hộp thoại tự có nút riêng (biểu mẫu), ẩn nút Đóng chung đi. */
+const modal = (t, h, own) => { $('#dt').textContent = t; $('#dl').innerHTML = h; $('#dlg > .ft').hidden = !!own; const d = $('#dlg'); if (!d.open) d.showModal(); d.scrollTop = 0; };
 const save = () => { mem(localStorage, 'masoi.set', set); A.menu(); };
 const act = q => { const p = sel; send('act', { pick: p, heal: healSel || undefined, done: true, ...q }); };
 
@@ -242,7 +259,7 @@ const A = {
   kick2(v) { $('#dlg').close(); send('kick', { id: +v }); }, give(v) { $('#dlg').close(); send('host', { id: +v }); },
   hand() { modal('Trao quyền chủ phòng cho ai?', S.ps.filter(p => !p.bot && p.id !== S.me.id).map(p => btn('give', E(p.name) + (p.on ? '' : ' (mất mạng)'), '', `data-v="${p.id}"`)).join('')); },
   sort(v, b) { set[b.dataset.k] = v; mem(localStorage, 'masoi.set', set); if (b.closest('#dlg')) { A.rules(); $(`#dl [data-a="sort"][data-v="${v}"]`)?.focus(); } else draw(); },
-  async share() { try { await navigator.share({ title: 'Ma Sói', text: `Vào phòng Ma Sói ${S.code} chơi cùng mình nhé`, url: link() }); } catch { /* người dùng đóng bảng chia sẻ */ } },
+  async share() { try { await navigator.share({ title: 'Ma Sói', text: `Vào phòng Ma Sói ${roomInfo().name || S.code} chơi cùng mình nhé`, url: link() }); } catch { /* người dùng đóng bảng chia sẻ */ } },
   wolf: v => send('role', { role: 'wolf', by: +v }), role: v => send('role', { role: v }), opt: (v, b) => send('opt', { key: b.dataset.k, value: JSON.parse(v) }),
   async copy(v, b) { let ok = false; try { await navigator.clipboard.writeText(link()); ok = true; } catch { const t = document.createElement('textarea'); t.value = link(); document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { /* trình duyệt chặn */ } t.remove(); } b.textContent = ok ? 'Đã sao chép' : link(); },
   flip() { flip = !flip; draw(); },
@@ -250,18 +267,31 @@ const A = {
   heal(v) { healSel = healSel === +v ? false : +v; draw(); }, ok: () => act(), nobite() { sel = []; act(); },
   shoot: () => send('shoot', { id: sel[0] }), hold: () => send('shoot', {}),
   vote: v => send('vote', { id: +v }), novote: () => send('vote', { id: 0 }), yes: () => send('judge', { yes: true }), no: () => send('judge', { yes: false }),
-  mine() { modal('Vai của tôi', roleCard(S.me.role, S.me.turned) + (S.me.notes.length ? `<ul style="margin:0;padding-left:1.2em">${S.me.notes.map(n => `<li>${E(n)}.</li>`).join('')}</ul>` : '')); },
+  info() { // chủ phòng sửa thông tin phòng
+    const i = roomInfo(), n = S.ps.length;
+    modal('Thông tin phòng', `<form class="form" id="inf"><p class="err" id="ie" role="alert" hidden></p>
+      <label>Tên phòng<input name="name" maxlength="24" value="${E(i.name)}" placeholder="Phòng của ${E(S.ps.find(p => p.host)?.name ?? '')}" autocomplete="off" enterkeyhint="done"></label>
+      <label>Lời nhắn cho cả phòng<textarea name="note" maxlength="140" rows="3" placeholder="Ví dụ: 9 giờ tối bắt đầu, nhớ bật loa">${E(i.note)}</textarea></label>
+      <label>Số người tối đa<select name="max">${Array.from({ length: 16 }, (_, k) => k + 5).map(m => `<option${m === i.max ? ' selected' : ''}${m < n ? ' disabled' : ''}>${m}</option>`).join('')}</select></label>
+      <label class="chk"><input type="checkbox" name="lock"${i.lock ? ' checked' : ''}><span>Khoá phòng: không nhận thêm người mới. Người đã ở trong phòng vẫn vào lại được.</span></label>
+      <div class="ft"><button class="b go">Lưu</button><button class="b" type="button" data-a="shut">Huỷ</button></div></form>`, true);
+  },
+  mine() {
+    const hist = [...(S.me.hist || [])].reverse(); // mới nhất ở trên
+    modal('Vai của tôi', roleCard(S.me.role, S.me.turned) + (S.me.notes.length ? `<ul style="margin:0;padding-left:1.2em">${S.me.notes.map(n => `<li>${E(n)}.</li>`).join('')}</ul>` : '')
+      + '<h3 class="grp">Lịch sử hành động của bạn</h3>' + (hist.length ? `<div class="log">${hist.map(l => `<div><h3>${l.h}</h3><ul>${l.l.map(x => `<li>${E(x)}.</li>`).join('')}</ul></div>`).join('')}</div>` : '<p class="note">Chưa có gì. Mỗi lựa chọn ban đêm và mỗi lá phiếu của bạn sẽ được ghi ở đây, chỉ mình bạn xem được.</p>')); },
+  chan(v) { chSel = v; chat(); $('#ci').focus(); },
   chat() { const c = $('#chat'); c.classList.toggle('open'); if (c.classList.contains('open')) { $('#msgs').scrollTop = 1e6; if (!$('#ci').disabled) $('#ci').focus(); } chat(); },
   menu() {
     modal('Menu', btn('sound', set.sound ? 'Tắt tiếng trống và tiếng hú' : 'Bật tiếng trống và tiếng hú', '') + btn('voice', set.voice ? 'Tắt giọng đọc quản trò' : 'Đọc to lời quản trò', '', viV ? '' : 'disabled') + (viV ? '<p class="note">Ngồi chung một bàn thì chỉ cần một máy bật giọng đọc.</p>' : '<p class="note">Máy này không có giọng đọc tiếng Việt.</p>')
       + btn('rules', 'Luật các vai', '') + (S?.me.host && !['lobby', 'end'].includes(S.ph) ? btn('skip', 'Bỏ qua bước này, không chờ nữa', '') : '')
-      + (S?.me.host && S.ps.some(p => !p.bot && p.id !== S.me.id) ? btn('hand', 'Trao quyền chủ phòng', '') : '') + btn('quit', 'Rời phòng', ''));
+      + (S?.me.host ? btn('info', 'Thông tin phòng', '') : '') + (S?.me.host && S.ps.some(p => !p.bot && p.id !== S.me.id) ? btn('hand', 'Trao quyền chủ phòng', '') : '') + btn('quit', 'Rời phòng', ''));
   },
   sound() { set.sound = !set.sound; ctx(); save(); if (set.sound) drum(1); }, voice() { set.voice = !set.voice; save(); set.voice ? speak(S?.say || 'Đêm đã xuống.') : speechSynthesis.cancel(); },
   rules() {
     // Trong ván: theo bộ vai đã chia. Ở phòng chờ: theo bộ vai chủ phòng đang chọn.
     const r = S.roles, v = S.ps.length - Object.values(r).reduce((a, b) => a + b, 0), on = k => S.deck.length ? S.deck.includes(k) : k === 'vil' ? v > 0 : r[k] > 0, mode = how('sortRole');
-    modal('Luật các vai', sortBar('sortRole') + grouped(sortRoles(ORDER, mode, on), mode, teamOf, k => `<div class="role${on(k) ? '' : ' out'}">${mask(k)}<div><h2>${R[k].n}${on(k) ? '<small>trong ván này</small>' : ''}</h2><p>${R[k].d}</p></div></div>`) + '<p>Phe làng thắng khi hết Sói. Phe Sói thắng khi số Sói bằng hoặc hơn số người còn lại. Phiếu hoà thì bỏ phiếu lại một lần, vẫn hoà thì không ai bị xử. Người bị nhiều phiếu nhất được biện hộ, sau đó cả làng quyết định xử hay tha.</p>');
+    modal('Luật các vai', sortBar('sortRole') + grouped(sortRoles(ORDER, mode, on), mode, teamOf, k => `<div class="role${on(k) ? '' : ' out'}">${mask(k)}<div><h2>${R[k].n}${on(k) ? '<small>trong ván này</small>' : ''}</h2><p>${R[k].d}</p></div></div>`) + '<p>Phe làng thắng khi hết Sói. Phe Sói thắng khi số Sói bằng hoặc hơn số người còn lại. Phiếu hoà thì bỏ phiếu lại một lần, vẫn hoà thì không ai bị xử. Người bị nhiều phiếu nhất được biện hộ, sau đó cả làng quyết định xử hay tha.</p><p>Bầy Sói và cặp đôi của Cupid có kênh chat kín riêng, chỉ người trong nhóm đọc được. Người đã chết trò chuyện với nhau ở kênh Bên kia sông.</p>');
   },
   skip() { $('#dlg').close(); send('skip'); },
   quit() { modal('Rời phòng?', `<p>${S && !['lobby', 'end'].includes(S.ph) && S.me.alive ? 'Ván đang chơi: nhân vật của bạn sẽ bị loại.' : 'Bạn có thể vào lại bằng mã phòng.'}</p>` + btn('quit2', 'Rời phòng', '')); },
@@ -270,7 +300,11 @@ const A = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); ctx(); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b); });
 $('#join').addEventListener('submit', e => { e.preventDefault(); ctx(); const code = $('#code').value.replace(/\D/g, ''); if (code.length !== 5) { $('#je').textContent = 'Mã phòng gồm 5 chữ số.'; $('#je').hidden = false; $('#code').focus(); return; } go('join', { code }); });
-$('#cf').addEventListener('submit', e => { e.preventDefault(); const t = $('#ci').value.trim(); if (!t) return; $('#ci').value = ''; send('chat', { text: t }); });
+document.addEventListener('submit', async e => { // biểu mẫu thông tin phòng nằm trong hộp thoại, được vẽ lại mỗi lần mở
+  if (e.target.id !== 'inf') return; e.preventDefault(); const d = new FormData(e.target);
+  try { await post('info', { name: d.get('name'), note: d.get('note'), max: +d.get('max'), lock: d.has('lock') }); $('#dlg').close(); } catch (err) { $('#ie').textContent = err.message; $('#ie').hidden = false; }
+});
+$('#cf').addEventListener('submit', e => { e.preventDefault(); const t = $('#ci').value.trim(); if (!t) return; $('#ci').value = ''; send('chat', { text: t, ch: chSel }); });
 window.addEventListener('hashchange', () => { const c = (location.hash.match(/^#(\d{5})$/) || [])[1]; if (c && !me) $('#code').value = c; });
 
 /* Mở bằng localhost thì link mời phải là địa chỉ wifi của máy này. */

@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const SPEED = Number(process.env.MASOI_SPEED) || 1; // dùng khi chạy thử: 100 = nhanh gấp 100 lần
 const TIME = { deal: 45, night: 50, witch: 30, news: 10, hunt: 30, vote: 45, tally: 8, plea: 40 }; // giây
 const MIN = 5, MAX = 20;
+const VER = 2; // tăng cùng lúc với VER trong public/app.js mỗi khi dữ liệu gửi cho trình duyệt đổi dạng
 const SPECIAL = ['seer', 'guard', 'witch', 'hunter', 'cupid', 'half', 'elder', 'prince', 'sick', 'fool', 'cub', 'alpha'];
 const PACK = ['wolf', 'cub', 'alpha']; // thuộc bầy Sói ngay từ đầu ván
 const NAME = {
@@ -22,6 +23,7 @@ const pickOne = a => a[rnd(a.length)];
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' và ' + a[a.length - 1];
 const now = () => Date.now();
+const clean = (s, n) => String(s ?? '').normalize('NFC').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, n); // chữ người chơi gõ vào
 
 /** Bộ vai gợi ý theo số người. Số dân làng là phần còn lại. */
 function preset(n) {
@@ -38,12 +40,13 @@ class Room {
   constructor(code) {
     Object.assign(this, {
       code, ps: [], nextId: 1, v: 1, waiters: new Set(), chat: [], chatId: 1, touched: now(),
-      opt: { talk: 4, vote: 'open', reveal: true, calm: false }, auto: true, roles: preset(MIN),
+      opt: { talk: 4, vote: 'open', reveal: true, calm: false, whisper: 'night' }, auto: true, roles: preset(MIN),
+      info: { name: '', note: '', max: MAX, lock: false }, // thông tin phòng do chủ phòng đặt
       ph: 'lobby', d: {}, until: 0, timer: null, say: '', sid: 0, bots: [], round: 0,
     });
     this.reset();
   }
-  reset() { Object.assign(this, { day: 0, night: false, love: null, lastGuard: null, heal: true, poison: true, rage: false, ill: 0, n: null, hunters: [], log: [], deck: [] }); }
+  reset() { Object.assign(this, { day: 0, night: false, love: null, lastGuard: null, heal: true, poison: true, rage: false, ill: 0, paired: false, n: null, hunters: [], log: [], deck: [] }); }
 
   /* ---------- Người chơi ---------- */
   get(id) { return this.ps.find(p => p.id === id); }
@@ -57,15 +60,16 @@ class Room {
   get host() { return this.ps.find(p => p.host); }
 
   add(name, bot) {
-    name = String(name || '').normalize('NFC').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+    name = clean(name, 20);
     if (!name) throw new Oops('Bạn chưa nhập tên.');
     const same = this.ps.find(p => !p.left && p.name.toLowerCase() === name.toLowerCase());
     if (same) { // rớt mạng, đổi máy: vào lại bằng đúng tên cũ
       if (bot || same.bot || this.online(same)) throw new Oops(`Trong phòng đã có người tên ${same.name}. Bạn thử tên khác nhé.`);
       same.token = crypto.randomBytes(16).toString('hex'); same.seen = now(); this.changed(); return same;
     }
-    if (this.seated().length >= MAX) throw new Oops(`Phòng đã đủ ${MAX} người.`);
-    const p = { id: this.nextId++, name, bot: !!bot, token: bot ? null : crypto.randomBytes(16).toString('hex'), seen: now(), polls: 0, host: !this.host, alive: false, role: null, notes: [], spec: this.playing, wins: 0, games: 0 };
+    if (this.info.lock && !bot && this.host) throw new Oops('Chủ phòng đang khoá phòng, chưa nhận thêm người.');
+    if (this.seated().length >= this.info.max) throw new Oops(`Phòng đã đủ ${this.info.max} người.`);
+    const p = { id: this.nextId++, name, bot: !!bot, token: bot ? null : crypto.randomBytes(16).toString('hex'), seen: now(), polls: 0, host: !this.host, alive: false, role: null, notes: [], hist: [], spec: this.playing, wins: 0, games: 0 };
     this.ps.push(p); this.fit(); this.changed(); return p;
   }
   addBot() { const used = this.ps.map(p => p.name.toLowerCase()); const n = BOTS.find(b => !used.includes(b.toLowerCase())); if (!n) throw new Oops('Đã đủ máy rồi.'); return this.add(n, true); }
@@ -82,6 +86,8 @@ class Room {
   changed() { this.v++; this.touched = now(); for (const w of [...this.waiters]) w(); }
   tellAll(t) { this.say = t; this.sid++; }
   note(t) { const h = (this.night ? 'Đêm ' : 'Ngày ') + this.day; let l = this.log.at(-1); if (!l || l.h !== h) this.log.push(l = { h, l: [] }); l.l.push(t); }
+  /** Ghi một việc vào lịch sử riêng của người chơi p. Chỉ chính người đó xem được (xem view()). */
+  mark(p, t) { if (p.bot) return; const h = (this.night ? 'Đêm ' : 'Ngày ') + this.day; let l = p.hist.at(-1); if (!l || l.h !== h) p.hist.push(l = { h, l: [] }); l.l.push(t); }
 
   to(ph, secs, d = {}) {
     clearTimeout(this.timer); this.bots.forEach(clearTimeout); this.bots = [];
@@ -108,7 +114,7 @@ class Room {
     const deck = []; for (const [k, c] of Object.entries(this.roles)) for (let i = 0; i < c; i++) deck.push(k);
     while (deck.length < n) deck.push('vil');
     this.reset(); this.round++; this.deck = [...new Set(deck)]; const dk = shuffle(deck);
-    this.ps.forEach((p, i) => Object.assign(p, { role: dk[i], alive: true, turned: false, hit: false, shown: false, spec: false, ready: false, notes: [] }));
+    this.ps.forEach((p, i) => Object.assign(p, { role: dk[i], alive: true, turned: false, hit: false, shown: false, spec: false, ready: false, notes: [], hist: [] }));
     this.tellAll('Mỗi người lật thẻ xem vai của mình. Đừng để ai nhìn thấy.');
     this.to('deal', TIME.deal);
   }
@@ -146,15 +152,18 @@ class Room {
     if (job === 'cupid' && pick.length !== 2) throw new Oops('Cupid cần chọn đúng hai người.');
     if (!pick.length && !['wolf', 'witch', 'cover'].includes(job)) throw new Oops('Bạn chưa chọn ai.');
     a.done = true;
-    if (job === 'guard') { this.n.guard = pick[0]; this.note(`Bảo vệ che ${this.nm(pick[0])}.`); }
-    if (job === 'cupid') { this.love = pick; this.note(`Cupid ghép đôi ${this.nm(pick[0])} và ${this.nm(pick[1])}.`); }
+    if (job === 'cover' && pick.length) this.mark(p, this.ph === 'witch' ? `Bạn tin ${this.nm(pick[0])} nhất` : this.isWolf(p) ? `Đêm nay bầy không cắn, bạn chạm nhà ${this.nm(pick[0])} để che vai` : `Bạn ngờ ${this.nm(pick[0])} là Sói`);
+    if (job === 'guard') { this.n.guard = pick[0]; this.note(`Bảo vệ che ${this.nm(pick[0])}.`); this.mark(p, pick[0] === p.id ? 'Bạn tự che nhà mình' : `Bạn che ${this.nm(pick[0])}`); }
+    if (job === 'cupid') { this.love = pick; this.note(`Cupid ghép đôi ${this.nm(pick[0])} và ${this.nm(pick[1])}.`); this.mark(p, `Bạn ghép đôi ${this.nm(pick[0])} và ${this.nm(pick[1])}`); }
     if (job === 'seer') {
       const t = this.get(pick[0]), w = this.isWolf(t) && t.role !== 'alpha'; a.res = { id: t.id, wolf: w };
-      p.notes.push(`Đêm ${this.day}: ${t.name} ${w ? 'là Ma sói' : 'không phải Ma sói'}`); this.note(`Tiên tri soi ${t.name}: ${w ? 'là Sói' : 'không phải Sói'}${t.role === 'alpha' ? ' (Sói đầu đàn qua mắt được Tiên tri)' : ''}.`);
+      p.notes.push(`Đêm ${this.day}: ${t.name} ${w ? 'là Ma sói' : 'không phải Ma sói'}`); this.mark(p, `Bạn soi ${t.name}: ${w ? 'là Ma sói' : 'không phải Ma sói'}`); this.note(`Tiên tri soi ${t.name}: ${w ? 'là Sói' : 'không phải Sói'}${t.role === 'alpha' ? ' (Sói đầu đàn qua mắt được Tiên tri)' : ''}.`);
     }
     if (job === 'witch') {
-      if (this.heal && this.n.bites.includes(Number(heal))) { this.n.heal = [Number(heal)]; this.heal = false; this.note(`Phù thủy cứu ${this.nm(Number(heal))}.`); }
-      if (this.poison && pick.length) { this.n.poison = pick[0]; this.poison = false; this.note(`Phù thủy đầu độc ${this.nm(pick[0])}.`); }
+      const before = this.heal + this.poison; // số bình còn lại trước lượt này
+      if (this.heal && this.n.bites.includes(Number(heal))) { this.n.heal = [Number(heal)]; this.heal = false; this.note(`Phù thủy cứu ${this.nm(Number(heal))}.`); this.mark(p, `Bạn dùng bình cứu cho ${Number(heal) === p.id ? 'chính mình' : this.nm(Number(heal))}`); }
+      if (this.poison && pick.length) { this.n.poison = pick[0]; this.poison = false; this.note(`Phù thủy đầu độc ${this.nm(pick[0])}.`); this.mark(p, `Bạn dùng bình độc với ${this.nm(pick[0])}`); }
+      if (before === this.heal + this.poison) this.mark(p, 'Bạn không dùng bình nào');
       if (now() < this.minWitch) this.setTime((this.minWitch - now()) * SPEED / 1000); // không kết thúc quá nhanh kẻo lộ
       else return this.dawn();
     }
@@ -168,9 +177,11 @@ class Room {
       for (const w of wolves) for (const t of this.n.acts['night' + w.id]?.pick || []) c.set(t, (c.get(t) || 0) + 1);
       this.n.bites = shuffle([...c.keys()]).sort((a, b) => c.get(b) - c.get(a)).slice(0, mx); // hoà thì ngẫu nhiên
       this.note(this.n.bites.length ? `Sói cắn ${list(this.n.bites.map(i => this.nm(i)))}.` : 'Sói không cắn ai.');
+      const pack = this.n.bites.length ? `cả bầy cắn ${list(this.n.bites.map(i => this.nm(i)))}` : 'cả bầy không cắn ai';
+      for (const w of wolves) { const mine = this.n.acts['night' + w.id]?.pick || []; this.mark(w, (mine.length ? `Bạn chọn cắn ${list(mine.map(i => this.nm(i)))}` : 'Bạn không chọn ai để cắn') + '; ' + pack); }
       this.rage = false;
     }
-    if (this.day === 1 && this.love) this.love.forEach((i, k) => this.get(i).notes.push(`Bạn và ${this.nm(this.love[1 - k])} là một cặp đôi`));
+    if (this.day === 1 && this.love) { this.paired = true; this.love.forEach((i, k) => this.get(i).notes.push(`Bạn và ${this.nm(this.love[1 - k])} là một cặp đôi, hai bạn có kênh chat riêng`)); }
     const holder = this.alive().find(p => p.role === 'witch');
     if (!this.deck.includes('witch') || (!holder && this.opt.reveal)) return this.dawn();
     // Phù thủy đã chết, hết thuốc hoặc mất mạng: vẫn chờ một lúc ngẫu nhiên để không ai đoán được
@@ -228,6 +239,7 @@ class Room {
   }
   shoot(target) {
     const { id, next } = this.d, t = target != null && this.get(target);
+    this.mark(this.get(id), t && t.alive ? `Bạn bắn ${t.name}` : 'Bạn hạ súng, không bắn ai');
     if (!t || !t.alive) { this.note(`Thợ săn ${this.nm(id)} không bắn ai.`); return this.news([], `Thợ săn ${this.nm(id)} hạ súng, không bắn ai.`, next); }
     this.note(`Thợ săn ${this.nm(id)} bắn ${t.name}.`);
     const dead = this.killAll([[t.id, 'shot']]); this.news(dead, `Thợ săn ${this.nm(id)} đã bắn ${this.tell(dead)}.`, next);
@@ -258,6 +270,7 @@ class Room {
     const row = [...cand, 0].map(i => ({ id: i, by: by[i] || [] })).filter(r => r.by.length).sort((a, b) => b.by.length - a.by.length);
     const mx = row[0]?.by.length || 0, top = row.filter(r => r.by.length === mx).map(r => r.id);
     const who = i => i ? this.nm(i) : 'Không xử ai';
+    for (const p of this.alive()) this.mark(p, (re ? 'Bỏ phiếu lại: bạn ' : 'Bạn ') + (!(p.id in v) ? 'không bỏ phiếu' : v[p.id] ? `bỏ phiếu xử ${this.nm(v[p.id])}` : 'bỏ phiếu không xử ai'));
     if (row.length) this.note('Phiếu: ' + row.map(r => `${who(r.id)} ${r.by.length}` + (this.opt.vote === 'open' ? ` (${r.by.map(i => this.nm(i)).join(', ')})` : '')).join('; ') + '.');
     let next = 'night', say;
     if (!mx) say = 'Không ai bỏ phiếu. Hôm nay làng không xử ai.';
@@ -273,6 +286,7 @@ class Room {
   }
   judge() {
     const { id, v } = this.d, yes = Object.values(v).filter(x => x).length, no = Object.values(v).length - yes, p = this.get(id);
+    for (const x of this.alive()) this.mark(x, x === p ? `Bạn bị đưa ra xét xử: ${yes} phiếu xử, ${no} phiếu tha` : !(x.id in v) ? `Bạn không quyết định xử hay tha ${p.name}` : v[x.id] ? `Bạn chọn xử ${p.name}` : `Bạn chọn tha ${p.name}`);
     if (yes <= no) { this.note(`Làng tha ${p.name} (xử ${yes}, tha ${no}).`); return this.news([], `Xử ${yes}, tha ${no}. Làng tha cho ${p.name}.`, 'night'); }
     if (p.role === 'prince' && !p.shown) { p.shown = true; this.note(`Làng định xử ${p.name} (xử ${yes}, tha ${no}) nhưng đó là Hoàng tử nên được tha.`); return this.news([], `Xử ${yes}, tha ${no}. ${p.name} lật thẻ: là Hoàng tử, lần này được tha.`, 'night'); }
     this.note(`Làng xử ${p.name} (xử ${yes}, tha ${no}).`);
@@ -303,6 +317,12 @@ class Room {
       case 'leave': this.remove(p); break;
       case 'host': { host(); const t = this.get(Number(q.id)); if (!t || t === p || t.bot || t.left) throw new Oops('Không trao quyền chủ phòng cho người này được.'); p.host = false; t.host = true; this.changed(); break; }
       case 'auto': host(); idle(); this.auto = true; this.fit(); this.changed(); break;
+      case 'info': { // tên phòng, lời nhắn, số người tối đa, khoá phòng
+        host(); const i = this.info, n = this.seated().length;
+        if ('max' in q) { const m = Number(q.max); if (!Number.isInteger(m) || m < MIN || m > MAX) throw new Oops(`Số người tối đa phải từ ${MIN} đến ${MAX}.`); if (m < n) throw new Oops(`Phòng đang có ${n} người, không giảm xuống ${m} được.`); i.max = m; }
+        if ('name' in q) i.name = clean(q.name, 24); if ('note' in q) i.note = clean(q.note, 140); if ('lock' in q) i.lock = q.lock === true;
+        this.changed(); break;
+      }
       case 'role': {
         host(); idle(); this.auto = false; const r = this.roles;
         if (q.role === 'wolf') r.wolf = Math.min(6, Math.max(r.cub || r.alpha ? 0 : 1, r.wolf + (q.by > 0 ? 1 : -1)));
@@ -310,7 +330,7 @@ class Room {
         this.changed(); break;
       }
       case 'opt': {
-        host(); idle(); const ok = { talk: [1, 2, 3, 4, 5, 7, 10], vote: ['open', 'secret'], reveal: [true, false], calm: [true, false] };
+        host(); idle(); const ok = { talk: [1, 2, 3, 4, 5, 7, 10], vote: ['open', 'secret'], reveal: [true, false], calm: [true, false], whisper: ['night', 'always'] };
         if (Object.hasOwn(ok, q.key) && ok[q.key].includes(q.value)) this.opt[q.key] = q.value; this.changed(); break;
       }
       case 'ready': if (p.alive && (this.ph === 'deal' || this.ph === 'talk')) { p.ready = this.ph === 'deal' || !p.ready; this.changed(); this.check(); } break;
@@ -319,21 +339,22 @@ class Room {
       case 'vote': this.vote(p, q.id); break;
       case 'judge': if (this.ph === 'plea' && p.alive && p.id !== this.d.id) { this.d.v[p.id] = !!q.yes; this.changed(); this.check(); } break;
       case 'skip': host(); if (this.playing) this.timeout(); break;
-      case 'more': host(); if (this.ph === 'talk') { this.setTime((this.until - now()) * SPEED / 1000 + 60); this.changed(); } break;
-      case 'again': host(); if (this.ph === 'end') { this.ps = this.ps.filter(x => !x.left); this.ps.forEach(x => Object.assign(x, { alive: false, role: null, spec: false, notes: [], won: false, turned: false, shown: false })); this.reset(); this.say = ''; this.fit(); this.to('lobby'); } break;
-      case 'chat': this.talk(p, q.text); break;
+      case 'more': host(); if (this.ph === 'talk') { this.setTime(Math.max(0, this.until - now()) * SPEED / 1000 + 60); this.changed(); } break;
+      case 'again': host(); if (this.ph === 'end') { this.ps = this.ps.filter(x => !x.left); this.ps.forEach(x => Object.assign(x, { alive: false, role: null, spec: false, notes: [], hist: [], won: false, turned: false, shown: false })); this.reset(); this.say = ''; this.fit(); this.to('lobby'); } break;
+      case 'chat': this.talk(p, q.text, q.ch); break;
       default: throw new Oops('Lệnh không hợp lệ.');
     }
   }
-  /** Kênh chat của một người lúc này, null nếu đang không được nói. */
-  channel(p) {
-    if (!this.playing) return 'day';
-    if (p.spec || !p.alive) return 'dead';
-    if (this.night) return this.isWolf(p) ? 'wolf' : null;
-    return 'day';
+  /** Các kênh chat một người được nhắn vào lúc này, kênh mặc định đứng đầu; rỗng nếu đang không được nói.
+   *  Kênh kín của nhóm (bầy Sói, cặp đôi) mở vào ban đêm, hoặc cả ngày nếu chủ phòng chọn vậy. */
+  channels(p) {
+    if (!this.playing) return ['day'];
+    if (p.spec || !p.alive) return ['dead'];
+    const group = this.night || this.opt.whisper === 'always' ? [this.isWolf(p) && 'wolf', this.paired && this.love.includes(p.id) && 'love'].filter(Boolean) : [];
+    return this.night ? group : ['day', ...group];
   }
-  talk(p, text) {
-    const ch = this.channel(p); text = String(text || '').trim().slice(0, 240); if (!ch || !text) return;
+  talk(p, text, ch) {
+    const chs = this.channels(p); ch = chs.includes(ch) ? ch : chs[0]; text = String(text || '').trim().slice(0, 240); if (!ch || !text) return;
     if (now() - (p.lastChat || 0) < 400) return; p.lastChat = now();
     this.chat.push({ i: this.chatId++, id: p.id, name: p.name, ch, text, g: this.round }); if (this.chat.length > 200) this.chat.shift();
     this.changed();
@@ -342,6 +363,7 @@ class Room {
     if (m.ch === 'day' || !this.playing) return true;
     if (m.g !== this.round) return true; // chuyện của ván trước
     if (m.ch === 'wolf') return this.isWolf(p) && m.i >= (p.turnedAt || 0);
+    if (m.ch === 'love') return !!this.love?.includes(p.id);
     return p.spec || !p.alive;
   }
 
@@ -357,9 +379,9 @@ class Room {
       return o;
     });
     const s = {
-      v: this.v, code: this.code, ph: this.ph, day: this.day, night: this.night, say: this.say, sid: this.sid, round: this.round,
+      ver: VER, v: this.v, code: this.code, info: this.info, ph: this.ph, day: this.day, night: this.night, say: this.say, sid: this.sid, round: this.round,
       left: this.until ? Math.max(0, this.until - now()) : null, opt: this.opt, auto: this.auto, roles: this.roles, deck: this.deck, ps,
-      me: { id: me.id, name: me.name, host: me.host, alive: me.alive, spec: me.spec, role: me.role, turned: me.turned, notes: me.notes, ch: this.channel(me) },
+      me: { id: me.id, name: me.name, host: me.host, alive: me.alive, spec: me.spec, role: me.role, turned: me.turned, notes: me.notes, hist: me.hist, chs: this.channels(me) },
       chat: this.chat.filter(m => this.hears(me, m)).slice(-80).map(({ i, id, name, ch, text }) => ({ i, id, name, ch, text })),
     };
     if (this.ph === 'night' || this.ph === 'witch') {
@@ -412,4 +434,4 @@ class Room {
   close() { clearTimeout(this.timer); this.bots.forEach(clearTimeout); }
 }
 
-module.exports = { Room, Oops, preset, SPEED };
+module.exports = { Room, Oops, preset, SPEED, VER };

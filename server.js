@@ -12,6 +12,9 @@ const rooms = new Map();
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg' }, TEXT = ['.html', '.js', '.css', '.svg'];
 const PUB = path.join(__dirname, 'public');
 const files = new Map(['', 'fonts/'].flatMap(d => fs.readdirSync(path.join(PUB, d)).filter(f => TYPES[path.extname(f)]).map(f => ['/' + d + f, path.join(PUB, d, f)]))); files.set('/', path.join(PUB, 'index.html'));
+/* Giao diện được đọc một lần lúc khởi động. Nếu đọc lại từ đĩa ở mỗi yêu cầu thì khi sửa mã mà chưa khởi động lại,
+   trình duyệt nhận giao diện mới trong khi luật chơi trong bộ nhớ vẫn là bản cũ, và hai bên không hiểu nhau. */
+const cache = new Map([...files].map(([u, f]) => [u, fs.readFileSync(f)]));
 
 const lan = () => Object.values(os.networkInterfaces()).flat().filter(i => i.family === 'IPv4' && !i.internal).map(i => i.address)
   .sort((a, b) => b.startsWith('192.168.') - a.startsWith('192.168.'));
@@ -58,15 +61,12 @@ const server = http.createServer((req, res) => {
     return;
   }
   const f = req.method === 'GET' && files.get(url.pathname); if (!f) { res.writeHead(404); return res.end('Không có trang này'); }
-  const ext = path.extname(f);
-  fs.readFile(f, (e, d) => {
-    if (e) { res.writeHead(500); return res.end(); }
-    if (ext === '.html') { // ảnh xem trước của link cần địa chỉ đầy đủ
-      const host = /^[\w.:[\]-]+$/.test(req.headers.host || '') ? req.headers.host : 'localhost:' + PORT, https = String(req.headers['x-forwarded-proto'] || '').startsWith('https');
-      d = String(d).replaceAll('__ORIGIN__', (https ? 'https://' : 'http://') + host);
-    }
-    res.writeHead(200, { 'Content-Type': TYPES[ext] + (TEXT.includes(ext) ? '; charset=utf-8' : ''), 'Cache-Control': ext === '.woff2' ? 'max-age=604800' : 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.end(d);
-  });
+  const ext = path.extname(f); let d = cache.get(url.pathname);
+  if (ext === '.html') { // ảnh xem trước của link cần địa chỉ đầy đủ
+    const host = /^[\w.:[\]-]+$/.test(req.headers.host || '') ? req.headers.host : 'localhost:' + PORT, https = String(req.headers['x-forwarded-proto'] || '').startsWith('https');
+    d = String(d).replaceAll('__ORIGIN__', (https ? 'https://' : 'http://') + host);
+  }
+  res.writeHead(200, { 'Content-Type': TYPES[ext] + (TEXT.includes(ext) ? '; charset=utf-8' : ''), 'Cache-Control': ext === '.woff2' ? 'max-age=604800' : 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.end(d);
 });
 
 /* Dọn phòng vắng, báo ai vừa rớt mạng, chuyển chủ phòng khi chủ phòng mất kết nối lâu. */

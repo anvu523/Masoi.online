@@ -33,7 +33,7 @@ Lệnh này mở đường hầm Cloudflare miễn phí, không cần tài kho�
 
 Rớt mạng thì mở lại link và bấm **Vào lại phòng**, hoặc nhập đúng tên cũ từ máy khác. Hết giờ mà chưa chọn thì máy bỏ qua lượt đó.
 
-Chủ phòng bấm **⋯** trên nhà của một người (hoặc mở **Menu**) để trao quyền chủ phòng hay mời người đó ra. Phòng tự ghi **bảng điểm** thắng/thua qua các ván; màn hết ván xếp được theo người thắng, theo phe, theo vai hoặc theo tên.
+Chủ phòng bấm **Sửa thông tin phòng** để đặt tên phòng, lời nhắn cho cả phòng, số người tối đa (5 đến 20) và khoá phòng không nhận người mới. Chủ phòng bấm **⋯** trên nhà của một người (hoặc mở **Menu**) để trao quyền chủ phòng hay mời người đó ra. Phòng tự ghi **bảng điểm** thắng/thua qua các ván; màn hết ván xếp được theo người thắng, theo phe, theo vai hoặc theo tên.
 
 ## Các vai
 
@@ -45,6 +45,11 @@ Chủ phòng bấm **⋯** trên nhà của một người (hoặc mở **Menu**
 
 Mô tả đầy đủ nằm trong **Menu → Luật các vai** ngay trong trò chơi.
 
+## Chat và lịch sử
+
+- **Kênh chat kín:** bầy Sói có kênh *Hang Sói*, cặp đôi của Cupid có kênh *Cặp đôi*; chỉ người trong nhóm đọc được. Mặc định kênh kín mở vào ban đêm; chủ phòng có thể cho mở cả ngày ở mục **Cách chơi**. Người thuộc nhiều kênh chọn kênh ở hàng **Gửi tới** phía trên ô nhắn. Người đã chết trò chuyện với nhau ở kênh *Bên kia sông*.
+- **Lịch sử hành động của bạn:** nút **Vai của tôi** ghi lại từng việc bạn đã làm (đêm chọn ai, soi ra gì, bỏ phiếu cho ai, xử hay tha). Chỉ mình bạn xem được.
+
 ## Sửa
 
 | Muốn đổi | Ở đâu |
@@ -53,6 +58,8 @@ Mô tả đầy đủ nằm trong **Menu → Luật các vai** ngay trong trò c
 | Bộ vai gợi ý theo số người | `preset()` trong `game.js` |
 | Lời mô tả vai, chữ trên màn hình | `public/app.js` |
 | Hình mặt nạ của từng vai | `public/art.js` |
+
+Sửa xong phải tắt máy chủ rồi chạy lại. Máy chủ đọc toàn bộ giao diện một lần lúc khởi động, để giao diện luôn khớp với luật đang chạy. Nếu trang báo "Máy chủ đang chạy bản cũ hơn trang này" thì cũng làm vậy.
 | Màu sắc | đầu file `public/style.css` |
 | Ảnh khi gửi link, biểu tượng | `public/thumbnail.jpg`, `public/icon-*.png` |
 

@@ -1,7 +1,7 @@
 'use strict';
 /* Chơi thử hàng trăm ván toàn người máy ở tốc độ nhanh, kiểm tra luật và việc giữ bí mật vai. Chạy: npm test */
 process.env.MASOI_SPEED = '4000';
-const assert = require('assert'), { Room, preset } = require('./game');
+const assert = require('assert'), fs = require('fs'), path = require('path'), { Room, preset, VER } = require('./game');
 const kinds = {}; let games = 0;
 const isW = p => ['wolf', 'cub', 'alpha'].includes(p.role) || (p.role === 'half' && p.turned);
 
@@ -14,7 +14,8 @@ function secret(r) {
     }
     if (v.act?.why) assert(isW(p), 'chỉ Sói được biết vì sao đêm nay bầy không cắn');
     if (v.act && v.act.job !== 'witch') assert(!('bites' in v.act)); if (v.act && v.act.job !== 'wolf') assert(!('marks' in v.act));
-    assert(!v.log); for (const m of v.chat) if (m.ch === 'wolf') assert(isW(p));
+    assert(!v.log); for (const m of v.chat) { if (m.ch === 'wolf') assert(isW(p)); if (m.ch === 'love') assert(r.love.includes(p.id)); }
+    for (const o of v.ps) assert(!('hist' in o) && !('notes' in o), 'lịch sử riêng chỉ nằm trong phần me');
     if (r.ph === 'witch' && p.role !== 'witch') assert.strictEqual(v.left, null);
   }
 }
@@ -93,6 +94,35 @@ function cases() {
     assert.doesNotThrow(() => { r.command(p, 'opt', { key: 'constructor', value: 1 }); r.command(p, 'role', { role: '__proto__' }); }, 'tham số lạ không được làm máy chủ lỗi');
     for (const k of ['alpha', 'cub']) r.command(p, 'role', { role: k }); r.command(p, 'role', { role: 'wolf', by: -1 }); assert.strictEqual(r.roles.wolf, 0); r.command(p, 'role', { role: 'alpha' }); r.command(p, 'role', { role: 'cub' }); assert.strictEqual(r.roles.wolf, 1, 'luôn còn ít nhất một Sói');
   }
+  { // thông tin phòng: chỉ chủ phòng sửa; khoá phòng chặn người mới nhưng người cũ vẫn vào lại được; giới hạn số người
+    const r = new Room('00000'), a = r.add('An'), b = r.add('Bình'); a.polls = b.polls = 1;
+    assert.throws(() => r.command(b, 'info', { name: 'x' }), /chủ phòng/); r.command(a, 'info', { name: '  Nhà   Thi\u0302n  ', note: 'a'.repeat(200), max: 6, lock: true });
+    assert.deepStrictEqual(r.view(b).info, { name: 'Nhà Th\u00een', note: 'a'.repeat(140), max: 6, lock: true });
+    assert.throws(() => r.add('Chi'), /khoá phòng/); b.polls = 0; b.seen = 0; assert.strictEqual(r.add('bình'), b, 'người cũ vào lại được dù phòng khoá'); b.polls = 1; r.addBot(); r.addBot(); r.addBot(); r.addBot(); assert.throws(() => r.addBot(), /đủ 6 người/);
+    assert.throws(() => r.command(a, 'info', { max: 5 }), /đang có 6 người/); assert.throws(() => r.command(a, 'info', { max: 21 }), /từ 5 đến 20/); assert.throws(() => r.command(a, 'info', { max: 'abc' }), /từ 5 đến 20/);
+    r.command(a, 'info', { lock: false, max: 8 }); assert.strictEqual(r.add('Chi').name, 'Chi'); assert.strictEqual(r.add('Nguyễn Hoàng Thiên Lâm Vũ').name, 'Nguyễn Hoàng Thiên L', 'tên dài tối đa 20 ký tự');
+  }
+  { // lịch sử hành động của bản thân: ghi đúng việc mình làm, chỉ mình xem được
+    const [r, q, act] = table(['wolf', 'seer', 'guard', 'witch', 'hunter', 'vil', 'vil']); const H = p => r.view(p).me.hist.map(g => g.h + ': ' + g.l.join(' | '));
+    act(q.A, [q.F]); act(q.B, [q.A]); act(q.C, [q.C]); act(q.F, [q.G]); r.timeout(); assert.strictEqual(r.ph, 'witch'); act(q.D, [q.G], { heal: q.F.id }); r.timeout(); assert(q.F.alive && !q.G.alive);
+    assert.deepStrictEqual(H(q.A), ['Đêm 1: Bạn chọn cắn F; cả bầy cắn F']); assert.deepStrictEqual(H(q.B), ['Đêm 1: Bạn soi A: là Ma sói']); assert.deepStrictEqual(H(q.C), ['Đêm 1: Bạn tự che nhà mình']);
+    assert.deepStrictEqual(H(q.D), ['Đêm 1: Bạn dùng bình cứu cho F | Bạn dùng bình độc với G']); assert.deepStrictEqual(H(q.F), ['Đêm 1: Bạn ngờ G là Sói']); assert.deepStrictEqual(H(q.E), []);
+    r.timeout(); r.timeout(); r.vote(q.A, q.E.id); r.vote(q.B, q.E.id); r.vote(q.C, 0); r.timeout(); r.timeout(); assert.strictEqual(r.ph, 'plea'); r.command(q.A, 'judge', { yes: true }); r.command(q.B, 'judge', { yes: true }); r.command(q.C, 'judge', { yes: false }); r.timeout();
+    assert.strictEqual(r.ph, 'news'); r.timeout(); assert.strictEqual(r.ph, 'hunt'); r.command(q.E, 'shoot', { id: q.A.id });
+    assert.strictEqual(H(q.A)[1], 'Ngày 1: Bạn bỏ phiếu xử E | Bạn chọn xử E'); assert.strictEqual(H(q.C)[1], 'Ngày 1: Bạn bỏ phiếu không xử ai | Bạn chọn tha E'); assert.strictEqual(H(q.D)[1], 'Ngày 1: Bạn không bỏ phiếu | Bạn không quyết định xử hay tha E');
+    assert.strictEqual(H(q.E)[0], 'Ngày 1: Bạn không bỏ phiếu | Bạn bị đưa ra xét xử: 2 phiếu xử, 1 phiếu tha | Bạn bắn A');
+  }
+  { // kênh chat kín: bầy Sói và cặp đôi, người ngoài không đọc được; ban ngày chỉ mở khi chủ phòng cho phép
+    const [r, q, act] = table(['wolf', 'cupid', 'vil', 'vil', 'vil', 'vil', 'wolf']); const say = (p, text, ch) => { p.lastChat = 0; r.talk(p, text, ch); }, sees = p => r.view(p).chat.map(m => m.ch + ':' + m.text).join(',');
+    assert.deepStrictEqual(r.channels(q.A), ['wolf']); assert.deepStrictEqual(r.channels(q.C), []); act(q.B, [q.A, q.C]); assert.deepStrictEqual(r.channels(q.C), [], 'chưa sáng thì cặp đôi chưa biết nhau');
+    say(q.A, 'cắn D nhé'); say(q.C, 'không ai nghe'); say(q.A, 'lén', 'day'); assert.strictEqual(sees(q.G), 'wolf:cắn D nhé,wolf:lén'); assert.strictEqual(sees(q.C), ''); act(q.A, [q.D]); r.timeout(); r.timeout(); assert.strictEqual(r.ph, 'talk');
+    assert.deepStrictEqual(r.channels(q.A), ['day']); say(q.A, 'thử', 'love'); assert(sees(q.E).endsWith('day:thử'), 'kênh kín đóng ban ngày thì tin rơi về kênh chung');
+    r.opt.whisper = 'always'; assert.deepStrictEqual(r.channels(q.A), ['day', 'wolf', 'love']); assert.deepStrictEqual(r.channels(q.C), ['day', 'love']); assert.deepStrictEqual(r.channels(q.G), ['day', 'wolf']); assert.deepStrictEqual(r.channels(q.D), ['dead']);
+    say(q.A, 'anh là sói', 'love'); say(q.C, 'em biết rồi', 'love'); say(q.G, 'bầy ơi', 'wolf'); assert(sees(q.C).endsWith('love:anh là sói,love:em biết rồi')); assert(sees(q.A).endsWith('love:anh là sói,love:em biết rồi,wolf:bầy ơi'));
+    assert(sees(q.G).endsWith('day:thử,wolf:bầy ơi')); assert.strictEqual(sees(q.E), 'day:thử'); assert.strictEqual(sees(q.B), 'day:thử', 'Cupid không ở trong cặp đôi thì không đọc được'); assert.strictEqual(sees(q.D), 'day:thử');
+    r.timeout(); r.timeout(); r.timeout(); assert.strictEqual(r.ph, 'night'); assert.deepStrictEqual(r.channels(q.C), ['love']); assert.deepStrictEqual(r.channels(q.A), ['wolf', 'love']);
+  }
+  assert.strictEqual(Number(/const VER = (\d+);/.exec(fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8'))[1]), VER, 'VER trong public/app.js phải bằng VER trong game.js');
   for (let n = 5; n <= 20; n++) { const r = preset(n), w = r.wolf + r.cub + r.alpha, sum = Object.values(r).reduce((a, b) => a + b, 0); assert(r.wolf >= 1 && w * 2 < n && sum <= n, `bộ vai gợi ý cho ${n} người`); }
   console.log('Các tình huống cụ thể: đạt');
 }

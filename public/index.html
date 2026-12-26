@@ -60,7 +60,8 @@
     <p class="lead">Mỗi người một máy, vào chung phòng bằng mã. Máy làm quản trò nên ai cũng được chơi.</p>
     <form id="join" autocomplete="off">
       <p class="err" id="je" role="alert" hidden></p>
-      <label for="name">Tên của bạn<input id="name" maxlength="14" enterkeyhint="done"></label>
+      <!-- Không đặt maxlength: nó chặn phím dấu của bộ gõ Telex/VNI khi tên gần chạm giới hạn. Độ dài được kiểm khi bấm vào phòng. -->
+      <label for="name">Tên của bạn<input id="name" name="ten" lang="vi" placeholder="Gõ có dấu được, ví dụ: Thiên Lâm" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
       <label for="code">Mã phòng<input id="code" inputmode="numeric" maxlength="5" placeholder="12345" enterkeyhint="go"></label>
       <button class="b go">Vào phòng</button>
       <span class="or">hoặc</span>
@@ -82,6 +83,7 @@
   <aside id="chat" aria-label="Trò chuyện">
     <header><h2 id="ct">Trò chuyện</h2><button class="b sm" id="cx" data-a="chat">Đóng</button></header>
     <div id="msgs"></div>
+    <div id="cs" class="sort" hidden></div>
     <form id="cf"><input id="ci" maxlength="240" aria-label="Tin nhắn" autocomplete="off" enterkeyhint="send"><button class="b sm">Gửi</button></form>
   </aside>
 </div>
