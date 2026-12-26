@@ -1,0 +1,13 @@
+{
+  "name": "ma-soi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ma Sói online: vào phòng bằng mã, chỉ cần nhập tên, máy tự làm quản trò",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "online": "npx --yes cloudflared@0.9.0 tunnel --url http://localhost:3000",
+    "test": "node test.js"
+  },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Ma Sói</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Chơi Ma Sói cùng bạn bè: vào phòng bằng mã, chỉ cần nhập tên. Máy tự làm quản trò.">
+<meta name="theme-color" content="#0e3a40">
+<link rel="icon" href="icon-64.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<!-- Ảnh hiện ra khi gửi link vào nhóm chat. __ORIGIN__ được máy chủ thay bằng địa chỉ thật của trang. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ma Sói">
+<meta property="og:description" content="Nhập tên và mã phòng là chơi. Máy làm quản trò.">
+<meta property="og:image" content="__ORIGIN__/thumbnail.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="night">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="sc">
+  <rect width="1200" height="560" fill="var(--sky)"/>
+  <g fill="none" stroke="var(--cloud)" stroke-width="9" stroke-linecap="round">
+    <path d="M40 210H250C290 210 292 158 254 158 230 158 226 186 246 188M120 240H330M960 120H1120C1156 120 1158 76 1124 76 1104 76 1100 98 1116 101M1010 148H1180"/>
+    <path d="M430 96H540C570 96 572 58 544 58 526 58 522 78 536 81M380 122H500"/>
+  </g>
+  <circle cx="800" cy="212" r="166" fill="var(--orb)"/>
+  <path d="M922 100A166 166 0 0 1 690 336 190 190 0 0 0 922 100Z" fill="var(--orb2)"/>
+  <path d="M0 400C120 330 230 350 330 384 420 330 520 330 620 390 700 330 900 322 1000 392 1080 352 1150 350 1200 372V560H0Z" fill="var(--h1)"/>
+  <path d="M560 470C660 440 700 372 800 366 900 362 960 430 1200 452V560H560Z" fill="var(--h2)"/>
+  <g fill="var(--h3)" style="opacity:var(--wolf);transition:opacity .6s" transform="translate(716 176) scale(1.18)">
+    <path d="M24 168C2 164-8 140 4 118 10 134 20 140 32 138 32 108 50 84 68 66 74 52 78 44 84 38L74 20 92 27C104 22 114 12 125-2L130 4 121 18 133 13 134 19C124 28 117 38 115 48 119 64 119 80 114 98L117 156 128 168H98L95 124C88 132 84 142 86 152L98 168Z"/>
+  </g>
+  <g style="opacity:var(--cock);transition:opacity .6s" transform="translate(728 232) scale(1.15)" fill="#1d1710">
+    <path d="M30 88C6 78-12 40 2 4 12 0 22 6 22 14 30 6 42 12 40 24 46 44 60 50 74 42 86 34 88 16 92 6 96-6 116-8 120 4L136 10 121 16C124 48 112 86 76 94L74 116 86 122H58L64 116 62 95C52 95 40 93 30 88Z"/>
+    <path d="M94-2C90-16 98-18 101-10 104-22 112-20 111-9 118-16 124-10 119 2Z" fill="#fff6dd"/><circle cx="110" cy="5" r="3" fill="#fff6dd"/>
+  </g>
+  <g stroke="var(--ol)" stroke-width="5" stroke-linejoin="round">
+    <path d="M330 474H560V540H330Z" fill="var(--wall)"/><path d="M286 474C330 470 360 440 376 404H514C530 440 560 470 604 474 590 482 300 482 286 474Z" fill="var(--red)"/>
+    <path d="M360 404C380 402 382 392 378 382 400 396 490 396 512 382 508 392 510 402 530 404Z" fill="var(--red)"/><path d="M424 540V494H466V540M352 494H396V520H352ZM494 494H538V520H494Z" fill="var(--win)"/>
+    <path d="M330 456H560M346 440H544M362 422H528" fill="none" stroke-width="3"/>
+    <path d="M640 490H730V545H640Z" fill="var(--wall)"/><path d="M622 492L656 446H716L750 492Z" fill="#c98a2c"/><path d="M672 545V510H698V545Z" fill="var(--win)"/>
+    <path d="M940 482H1050V545H940Z" fill="var(--wall)"/><path d="M918 484L962 430H1030L1072 484Z" fill="#c98a2c"/><path d="M982 545V504H1010V545Z" fill="var(--win)"/>
+    <path d="M940 466H1054M956 448H1040" fill="none" stroke-width="3"/>
+  </g>
+  <g fill="none" stroke="var(--h3)" stroke-width="13" stroke-linecap="round"><path d="M150 560C146 420 160 300 206 190M196 560C200 440 220 360 262 280M106 560C100 460 92 380 70 300M1120 560C1126 450 1110 350 1078 268M1160 560C1166 440 1172 380 1190 300"/></g>
+  <g fill="var(--h3)"><path d="M206 190C236 186 262 200 276 222 246 224 222 214 206 190ZM206 190C186 178 160 180 142 194 164 206 190 206 206 190ZM190 240C220 242 240 260 250 284 222 280 200 264 190 240ZM262 280C290 276 312 288 326 308 298 312 276 302 262 280ZM238 326C212 322 192 332 180 350 206 354 226 346 238 326ZM70 300C46 292 22 298 6 316 32 326 56 320 70 300ZM80 350C106 346 126 356 138 374 112 380 92 370 80 350ZM1078 268C1050 258 1022 266 1004 286 1034 296 1062 290 1078 268ZM1094 320C1122 310 1146 318 1162 338 1134 346 1110 340 1094 320ZM1190 300C1168 288 1144 292 1128 308 1152 320 1176 318 1190 300Z"/>
+    <path d="M0 536C200 516 420 548 640 538 860 528 1040 546 1200 530V562H0Z"/></g>
+</g>
+</defs></svg>
+
+<!-- Vào phòng -->
+<section id="hero" hidden>
+  <svg viewBox="0 0 1200 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#sc"/></svg>
+  <div class="in">
+    <h1>Ma Sói</h1>
+    <p class="lead">Mỗi người một máy, vào chung phòng bằng mã. Máy làm quản trò nên ai cũng được chơi.</p>
+    <form id="join" autocomplete="off">
+      <p class="err" id="je" role="alert" hidden></p>
+      <label for="name">Tên của bạn<input id="name" maxlength="14" enterkeyhint="done"></label>
+      <label for="code">Mã phòng<input id="code" inputmode="numeric" maxlength="5" placeholder="12345" enterkeyhint="go"></label>
+      <button class="b go">Vào phòng</button>
+      <span class="or">hoặc</span>
+      <button class="b" type="button" data-a="create">Tạo phòng mới</button>
+      <button class="b" type="button" id="back" data-a="back" hidden></button>
+    </form>
+  </div>
+</section>
+
+<!-- Trong phòng -->
+<div id="room" hidden>
+  <main id="main">
+    <div id="sky"><svg viewBox="0 0 1200 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#sc"/></svg>
+      <div class="in"><h1 id="pt"></h1><button class="b sm" id="mb" data-a="mine">Vai<span> của tôi</span></button><button class="b sm" id="cb" data-a="chat">Chat</button><button class="b sm" data-a="menu">Menu</button></div>
+      <div id="clk" role="timer"></div></div>
+    <div id="say"><p class="in" id="cap" aria-live="polite"></p></div>
+    <div class="in" id="box"></div>
+  </main>
+  <aside id="chat" aria-label="Trò chuyện">
+    <header><h2 id="ct">Trò chuyện</h2><button class="b sm" id="cx" data-a="chat">Đóng</button></header>
+    <div id="msgs"></div>
+    <form id="cf"><input id="ci" maxlength="240" aria-label="Tin nhắn" autocomplete="off" enterkeyhint="send"><button class="b sm">Gửi</button></form>
+  </aside>
+</div>
+
+<p class="err" id="net" role="status" hidden></p>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><div id="dl"></div><div class="ft"><button class="b go" data-a="shut">Đóng</button></div></dialog>
+
+<script src="qrcode.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
