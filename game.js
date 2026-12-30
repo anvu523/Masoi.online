@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const SPEED = Number(process.env.MASOI_SPEED) || 1; // dùng khi chạy thử: 100 = nhanh gấp 100 lần
 const TIME = { deal: 45, night: 50, witch: 30, news: 10, hunt: 30, vote: 45, tally: 8, plea: 40 }; // giây
 const MIN = 5, MAX = 20;
-const VER = 2; // tăng cùng lúc với VER trong public/app.js mỗi khi dữ liệu gửi cho trình duyệt đổi dạng
+const VER = 3; // tăng cùng lúc với VER trong public/app.js mỗi khi dữ liệu gửi cho trình duyệt đổi dạng, hoặc khi sửa lỗi ở trang mà các trang đang mở cần tự tải lại
 const SPECIAL = ['seer', 'guard', 'witch', 'hunter', 'cupid', 'half', 'elder', 'prince', 'sick', 'fool', 'cub', 'alpha'];
 const PACK = ['wolf', 'cub', 'alpha']; // thuộc bầy Sói ngay từ đầu ván
 const NAME = {

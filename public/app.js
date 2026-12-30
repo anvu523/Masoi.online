@@ -42,7 +42,7 @@ const grouped = (xs, mode, team, f) => xs.map((x, i) => (mode === 'team' && (!i 
 
 /* ---------- Mạng ---------- */
 let S = null, gotAt = 0, loop = 0, ctl = null, warn = '', broke = false;
-const VER = 2; // phải bằng VER trong game.js; trang và máy chủ khác bản thì báo ngay thay vì vẽ sai
+const VER = 3; // phải bằng VER trong game.js; trang và máy chủ khác bản thì báo ngay thay vì vẽ sai
 const post = async (a, q = {}) => {
   let r, o;
   try { r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ a, code: me?.code, token: me?.token, ...q }) }); o = await r.json(); } catch { throw new Error('Không gọi được máy chủ. Kiểm tra mạng rồi thử lại.'); }
@@ -55,8 +55,11 @@ const listen = async () => {
   const my = ++loop; let v = 0, bad = 0;
   while (my === loop && me) {
     try {
-      ctl = new AbortController(); const kill = setTimeout(() => ctl.abort(), 30000);
-      const r = await fetch(`/api/poll?code=${me.code}&token=${me.token}&v=${v}`, { signal: ctl.signal, cache: 'no-store' }); const o = await r.json(); clearTimeout(kill);
+      /* Hẹn giờ 30 giây chỉ được cắt đúng yêu cầu của lượt này, và phải gỡ cả khi lượt này hỏng. Trước đây nó cắt "ctl hiện tại"
+         và bị bỏ sót khi yêu cầu hỏng, nên sau một lần rời tab rồi quay lại, cứ 10 đến 20 giây một yêu cầu đang tốt lại bị cắt nhầm:
+         trang báo "Mất kết nối" dù mạng vẫn ổn, còn cửa sổ Cloudflare thì đầy dòng "Incoming request ended abruptly". */
+      const c = ctl = new AbortController(), kill = setTimeout(() => c.abort(), 30000); let o;
+      try { const r = await fetch(`/api/poll?code=${me.code}&token=${me.token}&v=${v}`, { signal: c.signal, cache: 'no-store' }); o = await r.json(); } finally { clearTimeout(kill); }
       if (my !== loop) return;
       if (o.gone) return leave(o.err || 'Bạn không còn ở trong phòng này.');
       if (o.err) throw 0;

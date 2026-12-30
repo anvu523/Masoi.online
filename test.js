@@ -122,7 +122,9 @@ function cases() {
     assert(sees(q.G).endsWith('day:thử,wolf:bầy ơi')); assert.strictEqual(sees(q.E), 'day:thử'); assert.strictEqual(sees(q.B), 'day:thử', 'Cupid không ở trong cặp đôi thì không đọc được'); assert.strictEqual(sees(q.D), 'day:thử');
     r.timeout(); r.timeout(); r.timeout(); assert.strictEqual(r.ph, 'night'); assert.deepStrictEqual(r.channels(q.C), ['love']); assert.deepStrictEqual(r.channels(q.A), ['wolf', 'love']);
   }
-  assert.strictEqual(Number(/const VER = (\d+);/.exec(fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8'))[1]), VER, 'VER trong public/app.js phải bằng VER trong game.js');
+  const app = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+  assert.strictEqual(Number(/const VER = (\d+);/.exec(app)[1]), VER, 'VER trong public/app.js phải bằng VER trong game.js');
+  assert(!/setTimeout\(\(\) => ctl\??\.abort\(\)/.test(app), 'hẹn giờ không được cắt "ctl hiện tại": nó sẽ cắt nhầm yêu cầu chờ của lượt sau và báo mất kết nối giả');
   for (let n = 5; n <= 20; n++) { const r = preset(n), w = r.wolf + r.cub + r.alpha, sum = Object.values(r).reduce((a, b) => a + b, 0); assert(r.wolf >= 1 && w * 2 < n && sum <= n, `bộ vai gợi ý cho ${n} người`); }
   console.log('Các tình huống cụ thể: đạt');
 }
