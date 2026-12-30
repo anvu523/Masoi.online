@@ -93,3 +93,7 @@ Sửa xong phải tắt máy chủ rồi chạy lại. Máy chủ đọc toàn b
 Phòng nằm trong bộ nhớ máy chủ: khởi động lại máy chủ là mất các phòng đang chơi. Phòng vắng người 30 phút sẽ tự xoá.
 
 Phông chữ Phudu và Be Vietnam Pro theo giấy phép SIL OFL; `qrcode.js` của Kazuhiko Arase theo giấy phép MIT.
+
+## Trò khác trong kho này
+
+Thư mục [`bon-mua`](bon-mua/) chứa **Bốn Mùa**, một trò đánh bài trùng mùa hoặc trùng số cho 2 đến 8 người, cũng vào phòng bằng mã. Đó là một trò riêng, chạy độc lập ở cổng 3001: vào thư mục đó rồi bấm đúp `chay.bat`. Hướng dẫn nằm trong [`bon-mua/README.md`](bon-mua/README.md).

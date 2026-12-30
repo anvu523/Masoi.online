@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bốn Mùa</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Bốn Mùa: đánh lá trùng mùa hoặc trùng số, ai hết bài trước thì thắng. Vào phòng bằng mã, chỉ cần nhập tên.">
+<meta name="theme-color" content="#f6ead0">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bốn Mùa">
+<meta property="og:description" content="Nhập tên và mã phòng là chơi. Đánh lá trùng mùa hoặc trùng số, ai hết bài trước thì thắng.">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Vào phòng -->
+<section id="hero" hidden>
+  <div class="in">
+    <div id="fan" aria-hidden="true"></div>
+    <h1>Bốn Mùa</h1>
+    <p class="lead">Đánh lá trùng mùa hoặc trùng số với lá trên bàn. Ai hết bài trước thì thắng. Mỗi người một máy, vào chung phòng bằng mã.</p>
+    <form id="join" autocomplete="off">
+      <p class="err" id="je" role="alert" hidden></p>
+      <!-- Không đặt maxlength: nó chặn phím dấu của bộ gõ Telex/VNI khi tên gần chạm giới hạn. Độ dài được kiểm khi bấm vào phòng. -->
+      <label for="name">Tên của bạn<input id="name" name="ten" lang="vi" placeholder="Gõ có dấu được, ví dụ: Thiên Lâm" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+      <label for="code">Mã phòng<input id="code" inputmode="numeric" maxlength="5" placeholder="12345" enterkeyhint="go"></label>
+      <button class="b go">Vào phòng</button>
+      <span class="or">hoặc</span>
+      <button class="b" type="button" data-a="create">Tạo phòng mới</button>
+      <button class="b" type="button" id="back" data-a="back" hidden></button>
+    </form>
+  </div>
+</section>
+
+<!-- Trong phòng -->
+<div id="room" hidden>
+  <header id="bar"><div class="in"><h1 id="pt">Bốn Mùa</h1><button class="b sm" id="cb" data-a="chat">Chat</button><button class="b sm" data-a="menu">Menu</button></div></header>
+  <main class="in" id="box"></main>
+  <aside id="chat" aria-label="Trò chuyện">
+    <header><h2>Trò chuyện</h2><button class="b sm" data-a="chat">Đóng</button></header>
+    <div id="msgs"></div>
+    <form id="cf"><input id="ci" maxlength="240" aria-label="Tin nhắn" placeholder="Nhắn cả phòng" autocomplete="off" enterkeyhint="send"><button class="b sm">Gửi</button></form>
+  </aside>
+</div>
+
+<p class="err" id="net" role="status" hidden></p>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><div id="dl"></div><div class="ft"><button class="b go" data-a="shut">Đóng</button></div></dialog>
+
+<script src="qrcode.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

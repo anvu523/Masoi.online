@@ -1,0 +1,13 @@
+{
+  "name": "bon-mua",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bốn Mùa: trò đánh bài trùng mùa hoặc trùng số, vào phòng bằng mã, mỗi người một máy",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "online": "npx --yes cloudflared@0.9.0 tunnel --url http://localhost:3001",
+    "test": "node test.js"
+  },
+  "engines": { "node": ">=18" }
+}
