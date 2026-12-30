@@ -5,7 +5,7 @@
  */
 const crypto = require('crypto');
 
-const VER = 1; // phải bằng VER trong public/app.js
+const VER = 2; // phải bằng VER trong public/app.js
 const SPEED = Math.max(1, Number(process.env.BONMUA_SPEED) || 1); // chỉ để thử nhanh: mọi đồng hồ chạy nhanh gấp bấy nhiêu lần
 const MIN = 2, MAX = 8;
 const SEASONS = ['Xuân', 'Hạ', 'Thu', 'Đông'];
@@ -13,7 +13,7 @@ const KIND = { skip: 'Nghỉ', rev: 'Quay', two: 'Rút 2', gift: 'Tặng', wild:
 const WORTH = { skip: 10, rev: 10, two: 10, gift: 10, wild: 15, storm: 20, swap: 20 }; // điểm của lá còn trên tay khi hết ván; lá số tính đúng số
 const BOTS = ['Mận', 'Đào', 'Sen', 'Cúc', 'Mai', 'Lan', 'Trúc', 'Quế'];
 /** Các lựa chọn của chủ phòng; giá trị đầu tiên là mặc định. */
-const OPT = { hand: [7, 5, 9], stack: [true, false], until: [false, true], call: [true, false], time: [30, 15, 45, 60, 0] };
+const OPT = { hand: [7, 5, 9], stack: [true, false], bounce: [true, false], until: [false, true], call: [true, false], time: [30, 15, 45, 60, 0] };
 
 /* Bộ bài 100 lá. Mỗi mùa 23 lá: số 1 đến 8 hai lá mỗi số, 2 Nghỉ, 2 Quay, 2 Rút 2, 1 Tặng. Thêm 8 lá không mùa. */
 const DECK = [];
@@ -118,12 +118,14 @@ class Room {
     if (this.drew === null) this.draw(p);
     if (this.ph === 'play' && this.cur === p && this.drew !== null) this.pass(p);
   }
+  /** Những lá đỡ được phạt Rút 2 theo lựa chọn của chủ phòng. */
+  outs() { return [this.opt.stack && 'Rút 2', this.opt.bounce && 'Quay'].filter(Boolean).join(' hoặc '); }
   mine(p) { if (this.ph !== 'play') throw new Oops('Ván chưa bắt đầu.'); if (this.cur !== p) throw new Oops('Chưa đến lượt bạn.'); }
   /** Lá i có đánh được lúc này không (xét cho người đang đến lượt). */
   ok(i) {
     const c = DECK[i], t = this.top;
     if (this.drew !== null && i !== this.drew) return false; // đã rút thì chỉ được đánh đúng lá vừa rút
-    if (this.pend) return c.k === 'two'; // đang bị cộng dồn: chỉ đỡ được bằng một lá Rút 2
+    if (this.pend) return (this.opt.stack && c.k === 'two') || (this.opt.bounce && c.k === 'rev'); // đang bị phạt: đỡ bằng Rút 2 (cộng dồn) hoặc Quay (dội ngược), mùa nào cũng được
     if (c.s < 0) return true;
     return c.s === this.season || (c.k === 'n' ? t.k === 'n' && t.n === c.n : t.k === c.k);
   }
@@ -155,7 +157,7 @@ class Room {
     this.mine(p);
     const i = Number(q.card), c = DECK[i];
     if (!Number.isInteger(i) || !p.hand.includes(i)) throw new Oops('Bạn không có lá này.');
-    if (!this.ok(i)) throw new Oops(this.drew !== null ? 'Sau khi rút, bạn chỉ được đánh đúng lá vừa rút.' : this.pend ? `Bạn phải đánh một lá Rút 2 hoặc rút ${this.pend} lá.` : 'Lá này không hợp với lá trên bàn.');
+    if (!this.ok(i)) throw new Oops(this.drew !== null ? 'Sau khi rút, bạn chỉ được đánh đúng lá vừa rút.' : this.pend ? `Bạn phải đỡ bằng một lá ${this.outs()}, hoặc rút ${this.pend} lá.` : 'Lá này không hợp với lá trên bàn.');
     const rest = p.hand.filter(x => x !== i), last = !rest.length, called = q.call === true || p.pre;
     let season = c.s, tg = null, give = null; // kiểm tra hết các lựa chọn trước khi đụng vào ván
     if (c.s < 0) { season = last && !isSeason(q.season) ? this.season : q.season; if (!isSeason(season)) throw new Oops('Bạn chưa chọn mùa.'); }
@@ -167,9 +169,13 @@ class Room {
     if (c.s < 0 && !last) t += `, chọn mùa ${SEASONS[season]}`;
     if (last) { /* lá cuối cùng: thắng ngay, không cần hiệu ứng */ }
     else if (c.k === 'skip') { jump = 2; t += `: ${nx.name} mất lượt`; }
-    else if (c.k === 'rev') { this.dir = -this.dir; if (this.seats().length === 2) jump = 2; t += ': đảo chiều'; } // hai người thì Quay cũng là Nghỉ
+    else if (c.k === 'rev') {
+      this.dir = -this.dir;
+      if (this.pend) t += `: dội ngược ${this.pend} lá phạt về ${this.after(p, 1).name}`; // đỡ Rút 2: chiều đã đảo nên người kế tiếp chính là người vừa đánh Rút 2
+      else { if (this.seats().length === 2) jump = 2; t += ': đảo chiều'; } // hai người thì Quay cũng là Nghỉ
+    }
     else if (c.k === 'two') {
-      if (this.opt.stack) { this.pend += 2; t += this.pend > 2 ? `: cộng dồn thành ${this.pend} lá` : `: ${nx.name} phải rút 2 lá hoặc đỡ bằng Rút 2`; }
+      if (this.opt.stack || this.opt.bounce) { this.pend += 2; t += this.pend > 2 ? `: cộng dồn thành ${this.pend} lá` : `: ${nx.name} phải rút 2 lá hoặc đỡ bằng ${this.outs()}`; } // phạt treo lại để người kế tiếp có cơ hội đỡ
       else { this.take(nx, 2); jump = 2; t += `: ${nx.name} rút 2 lá và mất lượt`; }
     }
     else if (c.k === 'gift') { p.hand = p.hand.filter(x => x !== give); tg.hand.push(give); t += `: tặng ${tg.name} một lá`; }
@@ -189,7 +195,7 @@ class Room {
     this.mine(p);
     if (this.drew !== null) throw new Oops('Bạn đã rút rồi. Đánh lá vừa rút hoặc bỏ lượt.');
     this.shut(p); p.pre = false;
-    if (this.pend) { // chịu phạt cộng dồn thì mất lượt
+    if (this.pend) { // không đỡ: chịu phạt và mất lượt
       const got = this.take(p, this.pend); this.pend = 0; this.tidy(); if (got.length) this.stuck = 0;
       this.note(`${p.name} rút ${got.length} lá và mất lượt.`); this.ev = { n: ++this.eid, a: 'draw', by: p.id, k: got.length };
       this.step(1); return this.changed();

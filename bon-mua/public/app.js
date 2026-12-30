@@ -3,13 +3,13 @@
 const $ = s => document.querySelector(s);
 const E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const { SEASON } = ART;
-const VER = 1; // phải bằng VER trong game.js; trang và máy chủ khác bản thì báo ngay thay vì vẽ sai
+const VER = 2; // phải bằng VER trong game.js; trang và máy chủ khác bản thì báo ngay thay vì vẽ sai
 
 /* Tên và lời mô tả các lá chức năng (tên phải khớp KIND trong game.js). */
 const KIND = {
   skip: { n: 'Nghỉ', d: 'Người kế tiếp mất lượt.' },
-  rev: { n: 'Quay', d: 'Đảo chiều đánh. Bàn hai người thì bạn được đi tiếp.' },
-  two: { n: 'Rút 2', d: 'Người kế tiếp rút 2 lá và mất lượt. Nếu chủ phòng bật cộng dồn, họ đỡ được bằng một lá Rút 2 khác và số lá phạt dồn sang người sau.' },
+  rev: { n: 'Quay', d: 'Đảo chiều đánh. Bàn hai người thì bạn được đi tiếp. Nếu chủ phòng cho phép, Quay (mùa nào cũng được) còn đỡ được Rút 2: số lá phạt dội ngược về người vừa đánh.' },
+  two: { n: 'Rút 2', d: 'Người kế tiếp rút 2 lá và mất lượt. Tuỳ chủ phòng chọn, họ đỡ được bằng một lá Rút 2 khác (số lá phạt dồn sang người sau) hoặc bằng một lá Quay (phạt dội ngược lại).' },
   gift: { n: 'Tặng', d: 'Chọn một lá khác trên tay và tặng cho một người tuỳ ý.' },
   wild: { n: 'Đổi mùa', d: 'Đánh lúc nào cũng được. Bạn chọn mùa tiếp theo.' },
   storm: { n: 'Bão', d: 'Đánh lúc nào cũng được. Bạn chọn mùa, mọi người khác rút 1 lá.' },
@@ -19,6 +19,7 @@ const KIND = {
 const OPTS = [
   ['hand', 'Số lá chia đầu ván', [[5, '5'], [7, '7'], [9, '9']]],
   ['stack', 'Lá Rút 2', [[true, 'Được cộng dồn'], [false, 'Không cộng dồn']]],
+  ['bounce', 'Lá Quay', [[true, 'Đỡ được Rút 2'], [false, 'Không đỡ được']]],
   ['until', 'Khi không có lá hợp', [[false, 'Rút 1 lá'], [true, 'Rút đến khi đánh được']]],
   ['call', 'Còn một lá', [[true, 'Phải báo'], [false, 'Không cần báo']]],
   ['time', 'Giờ mỗi lượt', [[15, '15 giây'], [30, '30 giây'], [45, '45 giây'], [60, '60 giây'], [0, 'Không giới hạn']]],
@@ -84,6 +85,7 @@ const btn = (a, label, cls = '', off, v) => `<button class="b ${cls}" data-a="${
 const ft = h => `<div class="ft">${h}</div>`;
 const pic = (c, cls = '') => `<span class="cd ${cls}" role="img" aria-label="${cname(c)}">${ART.card(c)}</span>`;
 const who = p => p.id === S.me.id ? 'Bạn' : E(p.name);
+const outs = () => [S.opt.stack && 'Rút 2', S.opt.bounce && 'Quay'].filter(Boolean).join(' hoặc '); // những lá đỡ được phạt Rút 2 trong phòng này
 const ORDER = ['n', 'skip', 'rev', 'two', 'gift', 'wild', 'storm', 'swap'];
 /** Xếp bài trên tay: theo mùa (lá không mùa đứng cuối), theo số, hoặc giữ thứ tự lúc rút. */
 const sortHand = h => {
@@ -115,7 +117,7 @@ const VIEW = {
     const st = m.wait ? 'Bạn vào giữa ván nên ngồi xem. Ván sau bạn sẽ được chia bài.'
       : meP.risk ? 'Bạn còn một lá mà chưa báo. Bấm Báo ngay kẻo bị bắt!'
       : !my ? `Lượt của ${E(cur.name)}.`
-      : S.pend ? (anyOk ? `Đến lượt bạn: đỡ bằng một lá Rút 2, hoặc rút ${S.pend} lá.` : `Đến lượt bạn: bạn phải rút ${S.pend} lá.`)
+      : S.pend ? (anyOk ? `Đến lượt bạn: đỡ bằng một lá ${outs()}, hoặc rút ${S.pend} lá.` : `Đến lượt bạn: bạn phải rút ${S.pend} lá.`)
       : m.drew !== null ? 'Lá vừa rút đánh được: chạm vào nó để đánh, hoặc giữ lại.'
       : anyOk ? 'Đến lượt bạn: chạm một lá đang nhô lên để đánh.' : 'Đến lượt bạn: không có lá nào hợp, hãy rút bài.';
     const tags = p => [p.id === S.turn ? 'đang đánh' : p.id === order[1].id ? 'kế tiếp' : '', p.risk ? 'quên báo!' : p.n === 1 && p.said ? 'đã báo' : '', p.on ? '' : 'mất mạng'].filter(Boolean).join(', ');
@@ -225,7 +227,7 @@ const A = {
   card(i) {
     const m = S.me, c = m.hand.find(x => x.i === +i); if (!c || S.ph !== 'play') return;
     if (S.turn !== m.id) return toast('Chưa đến lượt bạn.');
-    if (!c.ok) return toast(m.drew !== null ? 'Sau khi rút, bạn chỉ được đánh đúng lá vừa rút.' : S.pend ? `Bạn phải đánh một lá Rút 2 hoặc rút ${S.pend} lá.` : `Lá này không hợp. Cần lá mùa ${SEASON[S.season].n}${S.top.k === 'n' ? `, lá số ${S.top.n}` : S.top.s >= 0 ? `, lá ${KIND[S.top.k].n}` : ''} hoặc lá không mùa.`);
+    if (!c.ok) return toast(m.drew !== null ? 'Sau khi rút, bạn chỉ được đánh đúng lá vừa rút.' : S.pend ? `Bạn phải đỡ bằng một lá ${outs()}, hoặc rút ${S.pend} lá.` : `Lá này không hợp. Cần lá mùa ${SEASON[S.season].n}${S.top.k === 'n' ? `, lá số ${S.top.n}` : S.top.s >= 0 ? `, lá ${KIND[S.top.k].n}` : ''} hoặc lá không mùa.`);
     const rest = m.hand.filter(x => x.i !== c.i), need = rest.length ? { season: c.s < 0, target: c.k === 'swap' || c.k === 'gift', give: c.k === 'gift' } : {}; // lá cuối cùng thì không cần chọn gì
     if (!need.season && !need.target) return send('play', { card: c.i });
     const r = rivals(); pk = { c, need, season: null, target: r.length === 1 ? r[0].id : null, give: need.give && rest.length === 1 ? rest[0].i : null }; pickGo();

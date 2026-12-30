@@ -38,8 +38,8 @@ Hết giờ mà chưa đánh thì máy tự rút giúp. Rớt mạng thì mở l
 | Lá | Số lượng | Tác dụng |
 | --- | --- | --- |
 | Nghỉ | 2 mỗi mùa | Người kế tiếp mất lượt. |
-| Quay | 2 mỗi mùa | Đảo chiều đánh. Bàn hai người thì người đánh được đi tiếp. |
-| Rút 2 | 2 mỗi mùa | Người kế tiếp rút 2 lá và mất lượt. Nếu bật cộng dồn, họ đỡ được bằng một lá Rút 2 khác và số lá phạt dồn sang người sau. |
+| Quay | 2 mỗi mùa | Đảo chiều đánh. Bàn hai người thì người đánh được đi tiếp. Quay mùa nào cũng đỡ được Rút 2: số lá phạt dội ngược về người vừa đánh (chủ phòng tắt được). |
+| Rút 2 | 2 mỗi mùa | Người kế tiếp rút 2 lá và mất lượt, trừ khi họ đỡ được: bằng một lá Rút 2 khác (số lá phạt dồn sang người sau) hoặc bằng một lá Quay (phạt dội ngược lại). |
 | Tặng | 1 mỗi mùa | Chọn một lá khác trên tay và tặng cho một người tuỳ ý. |
 | Đổi mùa | 4, không mùa | Đánh lúc nào cũng được. Chọn mùa tiếp theo. |
 | Bão | 2, không mùa | Đánh lúc nào cũng được. Chọn mùa, mọi người khác rút 1 lá. |
@@ -51,6 +51,7 @@ Hết giờ mà chưa đánh thì máy tự rút giúp. Rớt mạng thì mở l
 | --- | --- |
 | Số lá chia đầu ván | 5, 7 (mặc định) hoặc 9 |
 | Lá Rút 2 | được cộng dồn (mặc định) hoặc không |
+| Lá Quay | đỡ được Rút 2 (mặc định) hoặc không |
 | Khi không có lá hợp | rút 1 lá (mặc định) hoặc rút đến khi đánh được |
 | Còn một lá | phải báo (mặc định) hoặc không cần báo |
 | Giờ mỗi lượt | 15, 30 (mặc định), 45, 60 giây hoặc không giới hạn |

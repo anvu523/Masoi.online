@@ -80,15 +80,44 @@ assert.strictEqual(label(DECK[N(0, 5)]), '5 Xuân'); assert.strictEqual(label(DE
   const r = table(3, [[K('two', 0), N(0, 1), N(0, 2)], [K('two', 1), N(1, 1), N(0, 5)], [N(2, 1), N(2, 2), K('wild')]], N(0, 3));
   const [a, b, c] = r.ps;
   r.play(a, { card: K('two', 0) }); assert.strictEqual(r.pend, 2); assert.strictEqual(r.cur, b);
-  oops(() => r.play(b, { card: N(0, 5) }), /Rút 2 hoặc rút 2 lá/);  // đang bị phạt: chỉ đỡ bằng Rút 2
+  oops(() => r.play(b, { card: N(0, 5) }), /Rút 2 hoặc Quay, hoặc rút 2 lá/);  // đang bị phạt: lá thường không đỡ được
   r.play(b, { card: K('two', 1) }); assert.strictEqual(r.pend, 4); assert.strictEqual(r.cur, c);
-  oops(() => r.play(c, { card: K('wild'), season: 0 }), /Rút 2 hoặc rút 4 lá/); // lá không mùa cũng không đỡ được
+  oops(() => r.play(c, { card: K('wild'), season: 0 }), /Rút 2 hoặc Quay, hoặc rút 4 lá/); // lá không mùa cũng không đỡ được
   assert.ok(r.view(c).me.hand.every(x => !x.ok));
   r.draw(c); assert.strictEqual(c.hand.length, 7); assert.strictEqual(r.pend, 0); assert.strictEqual(r.cur, a); whole(r); // rút 4 và mất lượt
 }
 {
-  const r = table(3, [[K('two', 0), N(0, 1), N(0, 2)], [K('two', 1), N(1, 1)], [N(2, 1), N(2, 2)]], N(0, 3), { stack: false });
+  const r = table(3, [[K('two', 0), N(0, 1), N(0, 2)], [K('two', 1), N(1, 1)], [N(2, 1), N(2, 2)]], N(0, 3), { stack: false, bounce: false });
   r.play(r.ps[0], { card: K('two', 0) }); assert.strictEqual(r.pend, 0); assert.strictEqual(r.ps[1].hand.length, 4); assert.strictEqual(r.cur, r.ps[2]); whole(r);
+}
+
+/* ---------- Quay đỡ Rút 2: phạt dội ngược về người vừa đánh ---------- */
+{
+  const r = table(3, [[K('two', 0), K('two', 2), N(0, 1), N(0, 2)], [K('rev', 3), N(1, 1), N(1, 2)], [N(2, 1), N(2, 2)]], N(0, 3));
+  const [a, b, c] = r.ps;
+  r.play(a, { card: K('two', 0) });
+  assert.deepStrictEqual(r.view(b).me.hand.map(x => x.ok), [true, false, false], 'Quay khác mùa vẫn đỡ được');
+  r.play(b, { card: K('rev', 3) }); assert.strictEqual(r.dir, -1); assert.strictEqual(r.pend, 2); assert.strictEqual(r.cur, a, 'phạt quay về người vừa đánh Rút 2'); assert.strictEqual(r.season, 3);
+  assert.match(r.log[r.log.length - 1].t, /dội ngược 2 lá phạt về P1/);
+  r.play(a, { card: K('two', 2) }); assert.strictEqual(r.pend, 4); assert.strictEqual(r.cur, c, 'chiều đã đảo: sau a là c'); // a cộng dồn tiếp, phạt đi theo chiều mới
+  r.draw(c); assert.strictEqual(c.hand.length, 6); assert.strictEqual(r.pend, 0); assert.strictEqual(r.cur, b); whole(r); secret(r);
+}
+{ // hai người: Quay dội phạt về đối thủ chứ không cho mình đi tiếp
+  const r = table(2, [[K('two', 0), N(0, 1), N(0, 2)], [K('rev', 1), N(1, 1), N(1, 2)]], N(0, 3));
+  const [a, b] = r.ps;
+  r.play(a, { card: K('two', 0) }); r.play(b, { card: K('rev', 1) }); assert.strictEqual(r.cur, a); assert.strictEqual(r.pend, 2);
+  r.draw(a); assert.strictEqual(a.hand.length, 4); assert.strictEqual(r.cur, b); whole(r);
+}
+{ // không cộng dồn nhưng cho Quay đỡ: Rút 2 khác không đỡ được, Quay thì được
+  const r = table(3, [[K('two', 0), N(0, 1), N(0, 2)], [K('two', 1), K('rev', 1), N(1, 1)], [N(2, 1), N(2, 2)]], N(0, 3), { stack: false });
+  const [a, b] = r.ps;
+  r.play(a, { card: K('two', 0) }); assert.strictEqual(r.pend, 2);
+  oops(() => r.play(b, { card: K('two', 1) }), /đỡ bằng một lá Quay, hoặc rút 2 lá/);
+  r.play(b, { card: K('rev', 1) }); assert.strictEqual(r.cur, a); r.draw(a); assert.strictEqual(a.hand.length, 4); assert.strictEqual(r.pend, 0);
+}
+{ // tắt Quay đỡ: chỉ Rút 2 mới đỡ được
+  const r = table(3, [[K('two', 0), N(0, 1), N(0, 2)], [K('rev', 0), N(1, 1), N(1, 2)], [N(2, 1), N(2, 2)]], N(0, 3), { bounce: false });
+  r.play(r.ps[0], { card: K('two', 0) }); oops(() => r.play(r.ps[1], { card: K('rev', 0) }), /đỡ bằng một lá Rút 2, hoặc rút 2 lá/);
 }
 
 /* ---------- Lá không mùa: Đổi mùa, Bão, Tráo bài ---------- */
@@ -252,14 +281,14 @@ function selfPlay(n, opt, quit) {
     for (const x of r.seats()) if (x.risk && Math.random() < .5) r.catch(r.seats().find(y => y !== x), { id: x.id }); // thỉnh thoảng bắt người quên báo
     if (quit && k === quit && r.seats().length > 2) r.remove(r.ps.find(x => x.bot)); else r.auto(p);
     whole(r); secret(r); moves++;
-    assert.ok(r.pend % 2 === 0 && (r.opt.stack || !r.pend)); assert.ok(r.ps.every(x => !x.risk || (x.hand.length === 1 && r.opt.call)), 'chỉ người còn một lá mới có thể bị bắt');
+    assert.ok(r.pend % 2 === 0 && (r.opt.stack || r.opt.bounce || !r.pend)); assert.ok(r.ps.every(x => !x.risk || (x.hand.length === 1 && r.opt.call)), 'chỉ người còn một lá mới có thể bị bắt');
     if (r.ph === 'play') { assert.ok(r.seats().every(x => x.hand.length > 0), 'đang chơi thì ai cũng còn bài'); assert.ok(r.top.s < 0 || r.top.s === r.season, 'mùa đang đánh phải khớp lá trên bàn'); }
   }
   const w = r.ps.find(p => p.id === r.res.win); assert.ok(r.res.stale || !w.hand.length); assert.strictEqual(r.res.pts, r.seats().reduce((a, p) => a + (p === w ? 0 : p.hand.reduce((s, i) => s + worth(DECK[i]), 0)), 0));
   games++; tally[r.res.stale ? 'kẹt bài' : 'hết bài'] = (tally[r.res.stale ? 'kẹt bài' : 'hết bài'] || 0) + 1;
   r.command(r.ps[0], 'start', {}); whole(r); // ván kế tiếp chia lại đủ bài
 }
-for (let g = 0; g < 600; g++) selfPlay(MIN + g % (MAX - MIN + 1), { hand: OPT.hand[g % 3], stack: g % 2 === 0, until: g % 5 === 0, call: g % 7 !== 0 }, g % 4 === 0 ? 5 + g % 9 : 0);
+for (let g = 0; g < 600; g++) selfPlay(MIN + g % (MAX - MIN + 1), { hand: OPT.hand[g % 3], stack: g % 2 === 0, bounce: g % 3 !== 0, until: g % 5 === 0, call: g % 7 !== 0 }, g % 4 === 0 ? 5 + g % 9 : 0);
 
 /* ---------- Trang và máy chủ khớp nhau ---------- */
 const app = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8'), art = fs.readFileSync(path.join(__dirname, 'public', 'art.js'), 'utf8');
