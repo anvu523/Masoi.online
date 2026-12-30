@@ -27,7 +27,7 @@ Lệnh này mở đường hầm Cloudflare miễn phí, không cần tài kho�
 ## Cách chơi
 
 1. Một người bấm **Tạo phòng mới**, gửi mã cho cả nhóm. Từ 5 đến 20 người; thiếu thì **Thêm người máy**.
-2. Chủ phòng chỉnh vai và luật nếu muốn, rồi **Bắt đầu ván**. Từ đây máy tự chạy. Có 14 vai; thanh **Sắp xếp** xếp các thẻ vai theo phe, theo tên hoặc đưa vai đang dùng lên trước.
+2. Chủ phòng chỉnh vai và luật nếu muốn, rồi **Bắt đầu ván**. Từ đây máy tự chạy. Có 32 vai: 14 vai bộ cơ bản và 18 vai bản mở rộng; thanh **Sắp xếp** xếp các thẻ vai theo phe, theo tên hoặc đưa vai đang dùng lên trước.
 3. Ban đêm ai cũng phải chạm chọn một nhà, kể cả dân làng, nên ngồi cạnh nhau cũng không lộ vai.
 4. Ban ngày: thảo luận, bỏ phiếu, người bị nhiều phiếu nhất biện hộ, cả làng quyết định xử hay tha.
 
@@ -43,11 +43,36 @@ Chủ phòng bấm **Sửa thông tin phòng** để đặt tên phòng, lời n
 | Làng | Tiên tri, Bảo vệ, Phù thủy, Thợ săn, Cupid, Bán sói, Già làng, Hoàng tử (lần đầu bị xử thì được tha), Người bệnh (bị cắn chết thì đêm sau Sói không cắn được), Dân làng |
 | Một mình | Chú hề |
 
+### Bản mở rộng
+
+Bộ vai gợi ý theo số người chỉ dùng bộ cơ bản. Vai mở rộng nằm ở nhóm **Bản mở rộng** trong phòng chờ, chủ phòng chạm vào thẻ để thêm vào ván. "Sát bên" là hai nhà còn sống đứng ngay trước và ngay sau trong hàng nhà; nhà đầu và nhà cuối cũng sát nhau.
+
+| Phe | Vai | Cách chơi |
+| --- | --- | --- |
+| Làng | Cô bé ti hí | Mỗi đêm được chọn hé mắt nhìn trộm: biết hai cái tên mà đúng một người là Sói. Cứ bốn lần thì khoảng một lần bị bầy bắt gặp và bị cắn thay nạn nhân. |
+| Làng | Cáo | Mỗi đêm đánh hơi một nhà cùng hai nhà sát bên, biết trong nhóm có Sói hay không. Lần nào không có Sói thì mất khứu giác. |
+| Làng | Người dắt gấu | Sáng nào có Sói sát bên thì gấu gầm cho cả làng nghe. |
+| Làng | Hiệp sĩ | Bị Sói cắn chết thì con Sói còn sống đứng sau gần nhất trong hàng nhà chết vào sáng hôm sau. |
+| Làng | Con quạ | Mỗi đêm có thể đậu lên một nhà: hôm sau người đó mang sẵn 2 phiếu xử, cả làng đều biết. |
+| Làng | Kẻ thế thân | Bỏ phiếu lại mà vẫn hoà thì bị xử thay. |
+| Làng | Đứa trẻ hoang | Đêm đầu chọn một hình mẫu. Hình mẫu chết thì hoá Sói. |
+| Làng | Thám tử | Mỗi đêm chọn hai người, biết họ cùng phía hay khác phía (bầy Sói là một phía). |
+| Làng | Thầy tu | Một lần cả ván vẩy nước thánh vào một người: trúng Sói thì Sói chết, trượt thì mình chết. |
+| Làng | Bà đồng | Còn sống vẫn đọc được kênh *Bên kia sông* của người đã chết. |
+| Làng | Thị trưởng | Lá phiếu tính thành 2, cả khi bỏ phiếu lẫn khi xử hay tha. |
+| Làng | Thầy bùa | Mỗi đêm có thể yểm bùa câm một người: hôm sau người đó không nhắn được ở kênh cả làng. |
+| Làng | Chị em sinh đôi | Luôn đi hai người, biết nhau từ đầu và có kênh chat kín *Chị em*. |
+| Làng | Kẻ lang thang | Mỗi đêm có thể sang ngủ nhờ nhà khác. Sói đến nhà thì vồ hụt; nhà ngủ nhờ là nhà Sói hoặc bị cắn thì bị cắn theo. |
+| Làng | Kẻ thù dai | Bị làng xử thì kéo theo một người ngẫu nhiên trong số đã chọn xử. |
+| Sói | Tay sai | Biết ai là Sói, Sói không biết mình. Không đi cắn, Tiên tri soi không ra, thắng cùng phe Sói. |
+| Sói | Sói nguyền | Một lần cả ván nguyền thay vì cắn: nạn nhân không chết mà hoá Sói. |
+| Một mình | Kẻ thổi sáo | Mỗi đêm mê hoặc tối đa hai người. Thắng khi mọi người còn sống đều bị mê hoặc. |
+
 Mô tả đầy đủ nằm trong **Menu → Luật các vai** ngay trong trò chơi.
 
 ## Chat và lịch sử
 
-- **Kênh chat kín:** bầy Sói có kênh *Hang Sói*, cặp đôi của Cupid có kênh *Cặp đôi*; chỉ người trong nhóm đọc được. Mặc định kênh kín mở vào ban đêm; chủ phòng có thể cho mở cả ngày ở mục **Cách chơi**. Người thuộc nhiều kênh chọn kênh ở hàng **Gửi tới** phía trên ô nhắn. Người đã chết trò chuyện với nhau ở kênh *Bên kia sông*.
+- **Kênh chat kín:** bầy Sói có kênh *Hang Sói*, cặp đôi của Cupid có kênh *Cặp đôi*, Chị em sinh đôi có kênh *Chị em*; chỉ người trong nhóm đọc được. Mặc định kênh kín mở vào ban đêm; chủ phòng có thể cho mở cả ngày ở mục **Cách chơi**. Người thuộc nhiều kênh chọn kênh ở hàng **Gửi tới** phía trên ô nhắn. Người đã chết trò chuyện với nhau ở kênh *Bên kia sông*.
 - **Lịch sử hành động của bạn:** nút **Vai của tôi** ghi lại từng việc bạn đã làm (đêm chọn ai, soi ra gì, bỏ phiếu cho ai, xử hay tha). Chỉ mình bạn xem được.
 
 ## Sửa
@@ -63,7 +88,7 @@ Sửa xong phải tắt máy chủ rồi chạy lại. Máy chủ đọc toàn b
 | Màu sắc | đầu file `public/style.css` |
 | Ảnh khi gửi link, biểu tượng | `public/thumbnail.jpg`, `public/icon-*.png` |
 
-`npm test` cho máy tự chơi hơn 250 ván để kiểm tra luật và việc giữ kín vai.
+`npm test` cho máy tự chơi hơn 450 ván để kiểm tra luật và việc giữ kín vai. Thêm vai mới thì khai ở cả `game.js` (`NAME`, `EXTRA`), `public/app.js` (`R`, `EXTRA`) và `public/art.js` (mặt nạ); bài kiểm tra sẽ báo nếu ba nơi lệch nhau.
 
 Phòng nằm trong bộ nhớ máy chủ: khởi động lại máy chủ là mất các phòng đang chơi. Phòng vắng người 30 phút sẽ tự xoá.
 

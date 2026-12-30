@@ -95,3 +95,4 @@ button.h:hover:not(:disabled){background:var(--pn)}.h[aria-pressed=true]{backgro
 
 dialog{border:3px solid var(--ol);border-radius:22px;background:var(--pn);color:var(--tx);padding:22px;width:min(760px,calc(100vw - 24px));max-height:88vh;overflow:auto}dialog::backdrop{background:#04100fcc}
 dialog>h2{font-size:30px;margin-bottom:12px}#dl{display:grid;gap:12px}#dl .card{padding:0}#dl .role p{font-size:15px}#dl .role h2{font-size:21px}#dl .role svg{width:62px}#dl .role.out svg{opacity:.4}#dl .role h2 small{font:600 13px/1.4 "Be Vietnam Pro",sans-serif;background:var(--pn2);border-radius:99px;padding:2px 9px;margin-left:8px;vertical-align:middle;white-space:nowrap}dialog .ft{background:var(--pn);position:static;padding-bottom:0}
+#msgs .twin{color:#9fe0d6}.day #msgs .twin{color:#12675c}
